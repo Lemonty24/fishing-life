@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "experience": 1.0,
+ "cookingtime": 200,
+ "group": "cooked_fish",
+ "ingredient": "fishing_life:raw_legendary_fish",
+ "result": {
+  "id": "fishing_life:cooked_legendary_fish",
+  "count": 1
+ }
+}

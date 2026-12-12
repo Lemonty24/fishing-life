@@ -1,0 +1,39 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "conditions": {
+    "recipe": "fishing_life:aquarium"
+   },
+   "trigger": "minecraft:recipe_unlocked"
+  },
+  "has_glass": {
+   "conditions": {
+    "trigger": "minecraft:inventory_changed",
+    "predicates": {
+     "items": [
+      {
+       "items": [
+        "minecraft:glass"
+       ]
+      }
+     ]
+    }
+   },
+   "trigger": "minecraft:inventory_changed"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe"
+  ],
+  [
+   "has_glass"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "fishing_life:aquarium"
+  ]
+ }
+}

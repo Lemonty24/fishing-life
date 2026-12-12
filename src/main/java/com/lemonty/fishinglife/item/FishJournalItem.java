@@ -37,7 +37,8 @@ public class FishJournalItem extends Item {
 			}
 			ServerPlayNetworking.send(serverPlayer, new FishingJournalPayload(counts, bests, shinies,
 					state.total(uuid), state.questFishIdx(uuid),
-					state.questProgress(uuid), state.questNeeded(uuid)));
+					state.questProgress(uuid), state.questNeeded(uuid),
+					state.legendaryCount(uuid), state.legendaryBest(uuid)));
 		}
 		return InteractionResult.SUCCESS;
 	}

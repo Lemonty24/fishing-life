@@ -9,7 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 // dan jumlah shiny per ikan (10 spesies sejak v0.3), total tangkapan, dan
 // status quest aktif (indeks ikan, progres, kebutuhan).
 public record FishingJournalPayload(int[] counts, int[] bests, int[] shinies, int total,
-		int questFishIdx, int questProgress, int questNeeded) implements CustomPacketPayload {
+		int questFishIdx, int questProgress, int questNeeded,
+		int legendaryCount, int legendaryBest) implements CustomPacketPayload {
 	// Jumlah spesies di jurnal (harus sama dengan ModItems.FISH_RAW).
 	public static final int SPECIES = 10;
 
@@ -30,6 +31,8 @@ public record FishingJournalPayload(int[] counts, int[] bests, int[] shinies, in
 			buf.writeVarInt(payload.questFishIdx());
 			buf.writeVarInt(payload.questProgress());
 			buf.writeVarInt(payload.questNeeded());
+			buf.writeVarInt(payload.legendaryCount());
+			buf.writeVarInt(payload.legendaryBest());
 		},
 		buf -> {
 			int[] counts = new int[SPECIES];
@@ -45,7 +48,8 @@ public record FishingJournalPayload(int[] counts, int[] bests, int[] shinies, in
 				shinies[i] = buf.readVarInt();
 			}
 			return new FishingJournalPayload(counts, bests, shinies, buf.readVarInt(),
-					buf.readVarInt(), buf.readVarInt(), buf.readVarInt());
+					buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+					buf.readVarInt(), buf.readVarInt());
 		});
 
 	@Override

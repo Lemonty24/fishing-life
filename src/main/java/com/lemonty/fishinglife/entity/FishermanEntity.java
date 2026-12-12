@@ -2,6 +2,7 @@ package com.lemonty.fishinglife.entity;
 
 import com.lemonty.fishinglife.fishing.FishermanQuest;
 import com.lemonty.fishinglife.fishing.FishermanShop;
+import com.lemonty.fishinglife.fishing.FishingTournamentManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,7 +63,13 @@ public class FishermanEntity extends Villager {
 	public InteractionResult mobInteract(final Player player, final InteractionHand hand) {
 		if (player.isShiftKeyDown()) {
 			if (player instanceof ServerPlayer serverPlayer) {
-				FishermanQuest.interact(serverPlayer);
+				// Sneak + pegang joran = mulai/cek turnamen (v0.4);
+				// sneak tanpa joran = quest tangkap ikan seperti sebelumnya.
+				if (player.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.FishingRodItem) {
+					FishingTournamentManager.interact(serverPlayer);
+				} else {
+					FishermanQuest.interact(serverPlayer);
+				}
 			}
 			return InteractionResult.SUCCESS;
 		}

@@ -22,6 +22,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,7 +60,10 @@ public final class FishingMinigameManager {
 		// RARE tetap menuntut pulsa lepas-tahan (tension turun cepat saat lepas).
 		COMMON(0.85f, 0.55f, 0.15f, 1.10f, 56, 35.0f, 65.0f),
 		STRONG(0.70f, 0.80f, 0.20f, 1.30f, 44, 42.0f, 58.0f),
-		RARE(0.65f, 1.05f, 0.25f, 1.60f, 36, 46.0f, 54.0f);
+		RARE(0.65f, 1.05f, 0.25f, 1.60f, 36, 46.0f, 54.0f),
+		// Legendaris v0.4 (bos): progress lambat, tension naik cepat,
+		// zona timing sempit & marker cepat — menuntut pulsa presisi.
+		LEGENDARY(0.55f, 1.15f, 0.28f, 1.70f, 28, 47.0f, 53.0f);
 
 		// [progressReel, tensionReel, progressIdle, tensionIdle]
 		final float progressReel;
@@ -163,6 +168,8 @@ public final class FishingMinigameManager {
 		// Pengali ukuran & bonus peluang shiny dari kualitas spot sesi (v0.3).
 		float sizeMult = 1.0f;
 		float shinyBonus = 0.0f;
+		// Sesi bos legendaris v0.4: dicatat terpisah di jurnal & turnamen.
+		boolean legendary = false;
 
 		PendingCatch(final long dueTick) {
 			this.dueTick = dueTick;
@@ -296,8 +303,10 @@ public final class FishingMinigameManager {
 					if (hand != null) {
 						Integer pendingBait = PENDING_BAIT.remove(player.getUUID());
 						int baitTier = pendingBait == null ? 0 : pendingBait;
+						// Spot v0.4: dari perahu di laut = laut dalam (DEEP_SEA).
+						boolean inBoat = player.getVehicle() instanceof AbstractBoat;
 						FishingSpot.Spot spot = player.level() instanceof ServerLevel serverLevel
-								? FishingSpot.detect(serverLevel, hook.blockPosition())
+								? FishingSpot.detect(serverLevel, hook.blockPosition(), inBoat)
 								: new FishingSpot.Spot(FishingSpot.Type.LAKE, FishingSpot.Quality.POOR, 0);
 						session = new Session(hook, hand, rollDifficulty(player, hook, baitTier, spot),
 							30.0F,
@@ -310,6 +319,11 @@ public final class FishingMinigameManager {
 								Component.translatable(spot.type().langKey()),
 								Component.translatable(spot.quality().langKey()))
 							.withStyle(ChatFormatting.AQUA));
+						if (session.difficulty == Difficulty.LEGENDARY) {
+							player.sendOverlayMessage(Component.translatable(
+									"message.fishing_life.fishing.legendary_bite")
+								.withStyle(ChatFormatting.GOLD));
+						}
 						sync(player, session, true);
 					}
 				}
@@ -450,6 +464,18 @@ public final class FishingMinigameManager {
 				}
 			}
 			FishingCollectionState state = FishingCollectionState.obtain(serverLevel);
+			// Legendaris v0.4: ukuran bos 120–200 cm (×pengali spot), dicatat
+			// terpisah + poin turnamen besar.
+			if (entry.getValue().legendary) {
+				RandomSource bossRandom = serverLevel.getRandom();
+				int bossSize = 120 + bossRandom.nextInt(81);
+				bossSize = Math.max(1, Math.round(bossSize * entry.getValue().sizeMult));
+				state.recordLegendary(player.getUUID(), bossSize);
+				FishingTournamentManager.addLegendaryPoints(player);
+				player.sendOverlayMessage(Component.translatable(
+						"message.fishing_life.fishing.legendary_caught",
+						bossSize).withStyle(ChatFormatting.GOLD));
+			}
 			for (Map.Entry<net.minecraft.world.item.Item, Integer> gain : gained.entrySet()) {
 				int amount = -gain.getValue();
 				int fishIdx = ModItems.FISH_RAW.indexOf(gain.getKey());
@@ -465,6 +491,8 @@ public final class FishingMinigameManager {
 							sizeCm = Math.round(sizeCm * (1.5f + random.nextFloat() * 0.5f));
 						}
 						state.recordCatch(player.getUUID(), fishIdx, sizeCm, 1, shiny);
+						// Turnamen v0.4: poin per ikan (ukuran + bonus shiny).
+						FishingTournamentManager.addPoints(player, sizeCm, shiny);
 						if (shiny) {
 							player.sendOverlayMessage(Component.translatable(
 									"message.fishing_life.fishing.shiny",
@@ -506,6 +534,24 @@ public final class FishingMinigameManager {
 		}
 	}
 
+	// Harta karun laut dalam: hati laut sangat jarang, sisanya berbobot.
+	private static ItemStack deepSeaTreasure(final RandomSource random) {
+		float roll = random.nextFloat();
+		if (roll < 0.05f) {
+			return new ItemStack(Items.HEART_OF_THE_SEA);
+		}
+		if (roll < 0.20f) {
+			return new ItemStack(Items.NAUTILUS_SHELL);
+		}
+		if (roll < 0.40f) {
+			return new ItemStack(Items.PRISMARINE_SHARD, 3);
+		}
+		if (roll < 0.70f) {
+			return new ItemStack(ModItems.COIN_EMERALD);
+		}
+		return new ItemStack(ModItems.COIN_GOLD, 2);
+	}
+
 	private static void succeed(ServerPlayer player, Session session) {
 		splashAt(player, session.hook, 22, 0.45D);
 		// Lepas sesi dulu supaya retrieve tidak terintercept mixin.
@@ -520,12 +566,29 @@ public final class FishingMinigameManager {
 		if (damage > 0 && !stack.isEmpty()) {
 			stack.hurtAndBreak(damage, player, session.hand.asEquipmentSlot());
 		}
-		weatherBonus(player, session.hook);
-		// Ikan khas bioma spot (v0.3): peluang mengikuti kualitas spot.
 		RandomSource spotRandom = player.level().getRandom();
-		if (spotRandom.nextFloat() < FishingSpot.biomeChance(session.spotQuality)) {
-			int idx = FishingSpot.biomeFishIdx(session.spotType, spotRandom);
-			player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+		if (session.difficulty == Difficulty.LEGENDARY) {
+			// Hadiah bos v0.4: ikan legendaris + trofi + 3 koin emas.
+			// Bonus cuaca/bioma dilewati — ini tangkapan ekstra sesi bos.
+			player.drop(new ItemStack(ModItems.LEGENDARY_FISH), false);
+			player.drop(new ItemStack(ModItems.LEGENDARY_TROPHY), false);
+			player.drop(new ItemStack(ModItems.COIN_GOLD, 3), false);
+			pending.legendary = true;
+		} else {
+			weatherBonus(player, session.hook);
+			// Ikan khas bioma spot (v0.3): peluang mengikuti kualitas spot.
+			if (spotRandom.nextFloat() < FishingSpot.biomeChance(session.spotQuality)) {
+				int idx = FishingSpot.biomeFishIdx(session.spotType, spotRandom);
+				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+			}
+			// Harta karun laut dalam v0.4: 25% di DEEP_SEA.
+			if (session.spotType == FishingSpot.Type.DEEP_SEA && spotRandom.nextFloat() < 0.25f) {
+				ItemStack treasure = deepSeaTreasure(spotRandom);
+				player.drop(treasure, false);
+				player.sendOverlayMessage(Component.translatable(
+						"message.fishing_life.fishing.deep_sea_treasure",
+						treasure.getHoverName()).withStyle(ChatFormatting.AQUA));
+			}
 		}
 		pending.sizeMult = FishingSpot.sizeMult(session.spotQuality);
 		pending.shinyBonus = FishingSpot.shinyBonus(session.spotQuality);
@@ -583,6 +646,18 @@ public final class FishingMinigameManager {
 	private static Difficulty rollDifficulty(ServerPlayer player, FishingHook hook, int baitTier,
 			FishingSpot.Spot spot) {
 		RandomSource random = player.level().getRandom();
+		// Legendaris v0.4: roll terpisah duluan — GREAT 3% (laut dalam GREAT 5%),
+		// GOOD 1%, POOR tidak pernah. Menang = sesi bos.
+		if (spot != null) {
+			float legendaryChance = switch (spot.quality()) {
+				case GREAT -> spot.type() == FishingSpot.Type.DEEP_SEA ? 0.05f : 0.03f;
+				case GOOD -> 0.01f;
+				default -> 0.0f;
+			};
+			if (random.nextFloat() < legendaryChance) {
+				return Difficulty.LEGENDARY;
+			}
+		}
 		float roll = random.nextFloat();
 		// Rod kustom lebih mudah sesuai tier; joran biasa paling sulit.
 		// Golden Dragon langka 2%/kuat 20%; Kings+Blue Dragon 4%/26%;

@@ -62,5 +62,22 @@
  "spot.fishing_life.quality.great": "Great spot",
  "spot.fishing_life.info": "Spot: %s (%s)",
  "message.fishing_life.fishing.shiny": "Shiny %s caught!",
- "screen.fishing_life.journal.shiny": " (Shiny x%s)"
+ "screen.fishing_life.journal.shiny": " (Shiny x%s)",
+ "item.fishing_life.raw_legendary_fish": "Raw Legendary Fish",
+ "item.fishing_life.cooked_legendary_fish": "Cooked Legendary Fish",
+ "item.fishing_life.legendary_trophy": "Legendary Trophy",
+ "block.fishing_life.aquarium": "Aquarium",
+ "spot.fishing_life.type.deep_sea": "Deep Sea",
+ "message.fishing_life.fishing.legendary_bite": "LEGENDARY BITE! Don't let it get away!",
+ "message.fishing_life.fishing.legendary_caught": "Legendary fish caught! Size %s cm",
+ "message.fishing_life.fishing.deep_sea_treasure": "Deep-sea treasure: %s",
+ "screen.fishing_life.journal.legendary": "LEGENDARY: %s caught, largest %s cm",
+ "message.fishing_life.tournament.started": "Fishing tournament started! Earn points for 10 minutes.",
+ "message.fishing_life.tournament.status_active": "Tournament running, %s seconds left, your points: %s",
+ "message.fishing_life.tournament.finished": "Tournament finished!",
+ "message.fishing_life.tournament.result": "#%s %s — %s points",
+ "message.fishing_life.aquarium.added": "%s released into the aquarium",
+ "message.fishing_life.aquarium.full": "Aquarium is full (max 3 fish)",
+ "message.fishing_life.aquarium.empty": "Aquarium is empty",
+ "message.fishing_life.aquarium.taken": "%s taken from the aquarium"
 }

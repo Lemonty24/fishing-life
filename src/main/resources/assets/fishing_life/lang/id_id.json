@@ -62,5 +62,22 @@
  "spot.fishing_life.quality.great": "Spot hebat",
  "spot.fishing_life.info": "Spot: %s (%s)",
  "message.fishing_life.fishing.shiny": "Shiny %s tertangkap!",
- "screen.fishing_life.journal.shiny": " (Shiny x%s)"
+ "screen.fishing_life.journal.shiny": " (Shiny x%s)",
+ "item.fishing_life.raw_legendary_fish": "Ikan Legendaris Mentah",
+ "item.fishing_life.cooked_legendary_fish": "Ikan Legendaris Matang",
+ "item.fishing_life.legendary_trophy": "Trofi Legendaris",
+ "block.fishing_life.aquarium": "Akuarium",
+ "spot.fishing_life.type.deep_sea": "Laut Dalam",
+ "message.fishing_life.fishing.legendary_bite": "GIGITAN LEGENDARIS! Jangan sampai lepas!",
+ "message.fishing_life.fishing.legendary_caught": "Ikan legendaris tertangkap! Ukuran %s cm",
+ "message.fishing_life.fishing.deep_sea_treasure": "Harta karun laut dalam: %s",
+ "screen.fishing_life.journal.legendary": "LEGENDARIS: %s tertangkap, terbesar %s cm",
+ "message.fishing_life.tournament.started": "Turnamen mancing dimulai! Kumpulkan poin selama 10 menit.",
+ "message.fishing_life.tournament.status_active": "Turnamen berjalan, sisa %s detik, poinmu: %s",
+ "message.fishing_life.tournament.finished": "Turnamen selesai!",
+ "message.fishing_life.tournament.result": "#%s %s — %s poin",
+ "message.fishing_life.aquarium.added": "%s dilepas di akuarium",
+ "message.fishing_life.aquarium.full": "Akuarium sudah penuh (maks 3 ikan)",
+ "message.fishing_life.aquarium.empty": "Akuarium kosong",
+ "message.fishing_life.aquarium.taken": "%s diambil dari akuarium"
 }

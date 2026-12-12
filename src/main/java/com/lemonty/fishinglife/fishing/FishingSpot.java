@@ -18,7 +18,9 @@ public final class FishingSpot {
 		OCEAN("spot.fishing_life.type.ocean"),
 		WARM_SEA("spot.fishing_life.type.warm_sea"),
 		SWAMP("spot.fishing_life.type.swamp"),
-		FROZEN("spot.fishing_life.type.frozen");
+		FROZEN("spot.fishing_life.type.frozen"),
+		// Laut dalam v0.4: hanya dari perahu di perairan laut (bukan hangat beku).
+		DEEP_SEA("spot.fishing_life.type.deep_sea");
 
 		final String langKey;
 
@@ -56,9 +58,18 @@ public final class FishingSpot {
 
 	// Deteksi spot pada posisi kail: tipe dari bioma, skor dari lingkungan air.
 	public static Spot detect(final ServerLevel level, final BlockPos hookPos) {
+		return detect(level, hookPos, false);
+	}
+
+	// Deteksi dengan konteks kendaraan: dari perahu di laut terbuka menjadi
+	// spot DEEP_SEA (v0.4) dengan skor dasar tertinggi.
+	public static Spot detect(final ServerLevel level, final BlockPos hookPos, final boolean inBoat) {
 		String path = level.getBiomeManager().getBiome(hookPos).unwrapKey()
 				.map(key -> key.identifier().getPath()).orElse("");
 		Type type = typeFromBiome(path);
+		if (inBoat && (type == Type.OCEAN || type == Type.WARM_SEA)) {
+			type = Type.DEEP_SEA;
+		}
 
 		int score = baseScore(type);
 		// Kedalaman: blok air di bawah kail (maks 6) ×4.
@@ -101,6 +112,7 @@ public final class FishingSpot {
 	// Skor dasar per tipe: laut hangat & laut paling subur, danau biasa.
 	private static int baseScore(final Type type) {
 		return switch (type) {
+			case DEEP_SEA -> 25;
 			case OCEAN -> 20;
 			case WARM_SEA -> 15;
 			case RIVER, SWAMP -> 10;
@@ -161,6 +173,7 @@ public final class FishingSpot {
 			case WARM_SEA -> roll < 0.55f ? 7 : roll < 0.80f ? 3 : 0;
 			case SWAMP -> roll < 0.50f ? 8 : roll < 0.80f ? 2 : 5;
 			case FROZEN -> roll < 0.55f ? 9 : 0;
+			case DEEP_SEA -> roll < 0.50f ? 4 : roll < 0.80f ? 3 : 5;
 			case LAKE -> roll < 0.50f ? 1 : 0;
 		};
 	}

@@ -8,8 +8,22 @@ suara, atau nama dari mod/addon pihak ketiga mana pun.
 Ikon mod ini adalah nelayan pixel-art orisinal yang sedang memegang ikan
 beserta jorannya.
 
-## Fitur v0.3
+## Fitur v0.4
 
+- **Ikan legendaris bos**: di spot Great (3%, khusus laut dalam dari
+  perahu 5%) ada peluang ikan legendaris raksasa — minigame jauh lebih
+  sulit, hadiah ikan legendaris + trofi + koin emas, dan tercatat khusus
+  di jurnal.
+- **Turnamen mancing**: sneak + klik kanan Fisherman sambil pegang joran
+  untuk memulai turnamen 10 menit (siapa pun yang menangkap ikan ikut);
+  poin dari jumlah/ukuran ikan, shiny +15, legendaris +100. Tiga besar
+  dapat hadiah koin saat turnamen selesai.
+- **Akuarium**: blok tangki kaca — klik kanan ikan mentah untuk melepasnya
+  hidup di dalam tangki (maks 3), klik kanan tangan kosong untuk mengambil
+  kembali.
+- **Perahu & laut dalam**: mancing dari perahu di laut = spot Deep Sea —
+  peluang treasure bawah laut (koin, prismarine, nautilus shell, sampai
+  heart of the sea), ikan tuna/kakap/sidat besar lebih sering.
 - **Spot & bioma ikan**: lokasi memancing menentukan ikan — trout di sungai,
   clownfish di laut hangat, mudfish di rawa, icefish di daerah beku, tuna/
   kakap di laut, lele/sidat di rawa. Kualitas spot (Poor/Good/Great)
@@ -32,8 +46,8 @@ beserta jorannya.
   (dan kadang koin tembaga, lebih sering saat badai); malam memberi lele/
   sidat ekstra (dan kadang koin perak). Sesuai kesulitan ikan.
 - **Jurnal Ikan**: klik kanan item jurnal untuk membuka layar koleksi —
-  jumlah tangkapan, rekor ukuran (cm), dan tangkapan shiny per ikan, total,
-  dan quest aktif. Tersimpan permanen per pemain.
+  jumlah tangkapan, rekor ukuran (cm), tangkapan shiny per ikan, tangkapan
+  legendaris, total, dan quest aktif. Tersimpan permanen per pemain.
 - **Quest Fisherman**: sneak + klik kanan Fisherman untuk terima quest
   "tangkap N ikan jenis tertentu"; setor dengan cara yang sama untuk
   hadiah koin sesuai kelangkaan ikan.
@@ -59,6 +73,8 @@ beserta jorannya.
    atau dijual ke Fisherman.
 3. Kumpulkan koin untuk naik tier joran: Kings Blue (emas) → Blue Dragon →
    Golden Dragon.
+4. Cari spot Great untuk peluang shiny & ikan legendaris; pasang akuarium
+   untuk memajang tangkapan terbaikmu, dan tantang teman di turnamen.
 
 ## Requirement
 
@@ -72,16 +88,13 @@ Tidak ada dependensi mod lain.
 
 ```bash
 ./gradlew build
-# jar hasil: build/libs/fishing-life-0.3.0.jar (+ sources jar)
+# jar hasil: build/libs/fishing-life-0.4.0.jar (+ sources jar)
 ```
 
 Pasang jar ke folder `mods` seperti mod Fabric biasa.
 
-## Roadmap (belum ada di v0.3)
+## Roadmap (belum ada di v0.4)
 
-- Ikan legendaris "boss" + event memancing khusus
-- Turnamen memancing antar-pemain
-- Akuarium untuk memajang ikan hasil tangkapan
 - Geser kamera orang-pertama + animasi joran prosedural saat minigame
 - Supply Crate dari loot treasure
 - Menu konfigurasi (on/off minigame, laju progres/ketegangan)

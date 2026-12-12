@@ -4,6 +4,7 @@ import com.lemonty.fishinglife.block.ModBlocks;
 import com.lemonty.fishinglife.entity.ModEntities;
 import com.lemonty.fishinglife.fishing.FishermanManager;
 import com.lemonty.fishinglife.fishing.FishingMinigameManager;
+import com.lemonty.fishinglife.fishing.FishingTournamentManager;
 import com.lemonty.fishinglife.item.ModItems;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -25,6 +26,7 @@ public class FishingLife implements ModInitializer {
 		ModBlocks.register();
 		ModItems.register();
 		FishingMinigameManager.register();
+		FishingTournamentManager.register();
 		FishermanManager.register();
 		LOGGER.info("Fishing Life loaded");
 	}

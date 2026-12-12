@@ -31,6 +31,12 @@ public class FishJournalScreen extends Screen {
 			lines.add(entry);
 		}
 		lines.add(Component.empty());
+		// Ikan legendaris bos (v0.4) hanya tampil bila pernah tertangkap.
+		if (payload.legendaryCount() > 0) {
+			lines.add(Component.translatable("screen.fishing_life.journal.legendary",
+					payload.legendaryCount(), payload.legendaryBest()));
+			lines.add(Component.empty());
+		}
 		if (payload.questFishIdx() >= 0 && payload.questFishIdx() < FISH_NAMES.length) {
 			lines.add(Component.translatable("screen.fishing_life.journal.quest",
 					payload.questProgress(), payload.questNeeded(),

@@ -65,6 +65,23 @@ public class FishingCollectionState extends SavedData {
 		return get(uuid, "t", 0);
 	}
 
+	// Ikan legendaris bos v0.4: jumlah tertangkap & rekor ukuran (cm).
+	public int legendaryCount(final UUID uuid) {
+		return get(uuid, "L", 0);
+	}
+
+	public int legendaryBest(final UUID uuid) {
+		return get(uuid, "lb", 0);
+	}
+
+	public void recordLegendary(final UUID uuid, final int sizeCm) {
+		set(uuid, "L", 0, legendaryCount(uuid) + 1);
+		if (sizeCm > legendaryBest(uuid)) {
+			set(uuid, "lb", 0, sizeCm);
+		}
+		set(uuid, "t", 0, total(uuid) + 1);
+	}
+
 	public void recordCatch(final UUID uuid, final int fishIdx, final int sizeCm, final int amount) {
 		recordCatch(uuid, fishIdx, sizeCm, amount, false);
 	}

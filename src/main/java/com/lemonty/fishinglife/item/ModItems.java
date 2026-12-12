@@ -50,6 +50,12 @@ public final class ModItems {
 	public static Item ROD_UPGRADE_KIT;
 	public static Item FISH_JOURNAL;
 
+	// Ikan legendaris bos (v0.4): hanya dari minigame bos di spot hebat,
+	// bukan bagian loot tabel biasa. Trofi menyertai setiap tangkapan.
+	public static Item LEGENDARY_FISH;
+	public static Item LEGENDARY_FISH_COOKED;
+	public static Item LEGENDARY_TROPHY;
+
 	public static Item FISHERMAN_SPAWN_EGG;
 
 	private ModItems() {
@@ -111,6 +117,24 @@ public final class ModItems {
 		}
 		PLASTIC_SCRAP = register("plastic_scrap", new Item.Properties().stacksTo(64));
 
+		LEGENDARY_FISH = register("raw_legendary_fish", new Item.Properties()
+				.stacksTo(16)
+				.rarity(Rarity.EPIC)
+				.food(new FoodProperties.Builder()
+						.nutrition(4)
+						.saturationModifier(0.5f)
+						.build()));
+		LEGENDARY_FISH_COOKED = register("cooked_legendary_fish", new Item.Properties()
+				.stacksTo(16)
+				.rarity(Rarity.EPIC)
+				.food(new FoodProperties.Builder()
+						.nutrition(10)
+						.saturationModifier(0.9f)
+						.build()));
+		LEGENDARY_TROPHY = register("legendary_trophy", new Item.Properties()
+				.stacksTo(16)
+				.rarity(Rarity.EPIC));
+
 		KINGS_BLUE_ROD = registerRod("kings_blue_rod", new Item.Properties()
 				.durability(512).rarity(Rarity.EPIC), 2, 40);
 		REGULAR_ROD = registerRod("regular_rod", new Item.Properties()
@@ -167,8 +191,12 @@ public final class ModItems {
 						out.accept(GOLDEN_BAIT);
 						out.accept(ROD_UPGRADE_KIT);
 						out.accept(FISH_JOURNAL);
+						out.accept(LEGENDARY_FISH);
+						out.accept(LEGENDARY_FISH_COOKED);
+						out.accept(LEGENDARY_TROPHY);
 						out.accept(FISHERMAN_SPAWN_EGG);
 						out.accept(com.lemonty.fishinglife.block.ModBlocks.RECYCLE_BLOCK_ITEM);
+						out.accept(com.lemonty.fishinglife.block.ModBlocks.AQUARIUM_ITEM);
 					})
 					.build());
 	}
