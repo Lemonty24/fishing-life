@@ -1,0 +1,10 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "minecraft:dirt"
+ ],
+ "result": {
+  "id": "fishing_life:worm_bait",
+  "count": 2
+ }
+}

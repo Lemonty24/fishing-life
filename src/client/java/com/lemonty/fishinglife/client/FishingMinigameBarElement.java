@@ -45,10 +45,29 @@ public final class FishingMinigameBarElement implements HudElement {
 			Component.translatable("hud.fishing_life.fishing.tension"), centerX, tensionLabelY, 0xFFFFFFFF);
 		drawBar(graphics, centerX, tensionLabelY + 10, tension, tensionColor(tension));
 
-		// Petunjuk ritme di bawah tension (dulu pemain tidak pernah diberi tahu
+		// Timing bar: marker putih bergerak bolak-balik; tahan klik kanan saat
+		// marker di zona hijau = progress cepat & tension rendah.
+		final int timingLabelY = tensionLabelY + 22;
+		graphics.centeredText(minecraft.font,
+			Component.translatable("hud.fishing_life.fishing.timing"), centerX, timingLabelY, 0xFFFFFFFF);
+		drawTimingBar(graphics, centerX, timingLabelY + 10);
+
+		// Petunjuk ritme di bawah timing (dulu pemain tidak pernah diberi tahu
 		// harus memulsa klik kanan; ditahan terus selalu garansi senar putus).
 		graphics.centeredText(minecraft.font,
-			Component.translatable("hud.fishing_life.fishing.hint"), centerX, tensionLabelY + 22, 0xFFAAAAAA);
+			Component.translatable("hud.fishing_life.fishing.hint"), centerX, timingLabelY + 22, 0xFFAAAAAA);
+	}
+
+	private static void drawTimingBar(final GuiGraphicsExtractor graphics, final int centerX, final int y) {
+		final int x0 = centerX - BAR_W / 2;
+		final int x1 = centerX + BAR_W / 2;
+		graphics.fill(x0 - 1, y - 1, x1 + 1, y + BAR_H + 1, BORDER_COLOR);
+		graphics.fill(x0, y, x1, y + BAR_H, BG_COLOR);
+		final int zoneX0 = x0 + (int) (BAR_W * (ClientFishing.timingZoneMin() / 100.0f));
+		final int zoneX1 = x0 + (int) (BAR_W * (ClientFishing.timingZoneMax() / 100.0f));
+		graphics.fill(zoneX0, y, zoneX1, y + BAR_H, 0xFF40C040);
+		final int markerX = x0 + (int) (BAR_W * (ClientFishing.timing() / 100.0f));
+		graphics.fill(markerX - 1, y - 2, markerX + 1, y + BAR_H + 2, 0xFFFFFFFF);
 	}
 
 	private static void drawBar(final GuiGraphicsExtractor graphics, final int centerX, final int y,

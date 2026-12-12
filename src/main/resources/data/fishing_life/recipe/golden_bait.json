@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "minecraft:gold_ingot",
+  "minecraft:string",
+  "minecraft:glowstone_dust"
+ ],
+ "result": {
+  "id": "fishing_life:golden_bait",
+  "count": 1
+ }
+}

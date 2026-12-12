@@ -12,6 +12,9 @@ public final class ClientFishing {
 	private static volatile boolean active;
 	private static volatile float progress;
 	private static volatile float tension;
+	private static volatile float timing;
+	private static volatile float timingZoneMin;
+	private static volatile float timingZoneMax;
 	private static volatile float cameraBlend;
 	// --- State animasi joran orang-pertama (orisinal, prosedural per tick) ---
 	private static volatile int animTime;
@@ -25,12 +28,20 @@ public final class ClientFishing {
 	}
 
 	public static void set(final float newProgress, final float newTension, final boolean newActive) {
+		set(newProgress, newTension, 0.0f, 40.0f, 60.0f, newActive);
+	}
+
+	public static void set(final float newProgress, final float newTension, final float newTiming,
+			final float newZoneMin, final float newZoneMax, final boolean newActive) {
 		// Sesi berakhir dengan progress tinggi = tangkapan berhasil -> picu animasi catch.
 		if (active && !newActive && progress >= 80.0f) {
 			catchTicks = 0;
 		}
 		progress = Math.max(0.0f, Math.min(100.0f, newProgress));
 		tension = Math.max(0.0f, Math.min(100.0f, newTension));
+		timing = Math.max(0.0f, Math.min(100.0f, newTiming));
+		timingZoneMin = Math.max(0.0f, Math.min(100.0f, newZoneMin));
+		timingZoneMax = Math.max(0.0f, Math.min(100.0f, newZoneMax));
 		active = newActive;
 	}
 
@@ -38,6 +49,9 @@ public final class ClientFishing {
 		active = false;
 		progress = 0.0f;
 		tension = 0.0f;
+		timing = 0.0f;
+		timingZoneMin = 40.0f;
+		timingZoneMax = 60.0f;
 		cameraBlend = 0.0f;
 		animTime = 0;
 		castTicks = -1;
@@ -114,6 +128,22 @@ public final class ClientFishing {
 
 	public static float tension() {
 		return tension;
+	}
+
+	public static float timing() {
+		return timing;
+	}
+
+	public static float timingZoneMin() {
+		return timingZoneMin;
+	}
+
+	public static float timingZoneMax() {
+		return timingZoneMax;
+	}
+
+	public static boolean inTimingZone() {
+		return timing >= timingZoneMin && timing <= timingZoneMax;
 	}
 
 	public static float cameraBlend() {

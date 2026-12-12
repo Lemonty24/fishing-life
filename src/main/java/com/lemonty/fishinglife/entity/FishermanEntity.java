@@ -1,9 +1,14 @@
 package com.lemonty.fishinglife.entity;
 
+import com.lemonty.fishinglife.fishing.FishermanQuest;
 import com.lemonty.fishinglife.fishing.FishermanShop;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -50,6 +55,18 @@ public class FishermanEntity extends Villager {
 			}
 		}
 		return this.offers;
+	}
+
+	// Sneak + klik kanan = dialog quest (minta/cek/setor); klik biasa = trade.
+	@Override
+	public InteractionResult mobInteract(final Player player, final InteractionHand hand) {
+		if (player.isShiftKeyDown()) {
+			if (player instanceof ServerPlayer serverPlayer) {
+				FishermanQuest.interact(serverPlayer);
+			}
+			return InteractionResult.SUCCESS;
+		}
+		return super.mobInteract(player, hand);
 	}
 
 	@Override

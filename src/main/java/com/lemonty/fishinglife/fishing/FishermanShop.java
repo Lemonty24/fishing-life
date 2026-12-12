@@ -56,6 +56,16 @@ public final class FishermanShop {
 		offers.add(buy(ModItems.COIN_GOLD, 24, ModItems.BLUE_DRAGON_ROD, 1));
 		offers.add(buy(ModItems.COIN_DIAMOND, 2, ModItems.GOLDEN_DRAGON_ROD, 1));
 		offers.add(buy(ModItems.COIN_DIAMOND, 32, ModBlocks.RECYCLE_BLOCK_ITEM, 1));
+		// Perlengkapan v0.2: umpan, kit upgrade, jurnal, rod upgraded.
+		offers.add(buy(ModItems.COIN_COPPER, 2, ModItems.WORM_BAIT, 4));
+		offers.add(buy(ModItems.COIN_COPPER, 4, ModItems.SHRIMP_BAIT, 2));
+		offers.add(buy(ModItems.COIN_GOLD, 1, ModItems.GOLDEN_BAIT, 1));
+		offers.add(buy(ModItems.COIN_GOLD, 2, ModItems.ROD_UPGRADE_KIT, 1));
+		offers.add(buy(ModItems.COIN_SILVER, 1, ModItems.FISH_JOURNAL, 1));
+		offers.add(buy(ModItems.COIN_GOLD, 30, ModItems.REGULAR_ROD_UPGRADED, 1));
+		offers.add(buy(ModItems.COIN_DIAMOND, 4, ModItems.KINGS_BLUE_ROD_UPGRADED, 1));
+		offers.add(buy(ModItems.COIN_DIAMOND, 6, ModItems.BLUE_DRAGON_ROD_UPGRADED, 1));
+		offers.add(buy(ModItems.COIN_EMERALD, 2, ModItems.GOLDEN_DRAGON_ROD_UPGRADED, 1));
 		return offers;
 	}
 }

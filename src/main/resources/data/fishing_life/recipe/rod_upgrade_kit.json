@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "minecraft:iron_ingot",
+  "minecraft:string",
+  "fishing_life:coin_gold"
+ ],
+ "result": {
+  "id": "fishing_life:rod_upgrade_kit",
+  "count": 1
+ }
+}

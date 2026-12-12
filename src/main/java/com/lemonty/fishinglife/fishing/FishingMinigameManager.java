@@ -17,14 +17,17 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 // Minigame memancing server-side (semua joran, vanilla maupun Kings Blue Rod):
@@ -53,21 +56,29 @@ public final class FishingMinigameManager {
 		// progress 100 saat ditahan terus). Sekarang: COMMON bisa menang dengan
 		// ditahan penuh; STRONG menang tipis bila ditahan / aman bila dipulsa;
 		// RARE tetap menuntut pulsa lepas-tahan (tension turun cepat saat lepas).
-		COMMON(0.85f, 0.55f, 0.15f, 1.10f),
-		STRONG(0.70f, 0.80f, 0.20f, 1.30f),
-		RARE(0.65f, 1.05f, 0.25f, 1.60f);
+		COMMON(0.85f, 0.55f, 0.15f, 1.10f, 56, 35.0f, 65.0f),
+		STRONG(0.70f, 0.80f, 0.20f, 1.30f, 44, 42.0f, 58.0f),
+		RARE(0.65f, 1.05f, 0.25f, 1.60f, 36, 46.0f, 54.0f);
 
 		// [progressReel, tensionReel, progressIdle, tensionIdle]
 		final float progressReel;
 		final float tensionReel;
 		final float progressIdle;
 		final float tensionIdle;
+		// Timing bar: periode marker bolak-balik (tick) + zona sempurna 0–100.
+		final int timingPeriod;
+		final float zoneMin;
+		final float zoneMax;
 
-		Difficulty(float progressReel, float tensionReel, float progressIdle, float tensionIdle) {
+		Difficulty(float progressReel, float tensionReel, float progressIdle, float tensionIdle,
+				int timingPeriod, float zoneMin, float zoneMax) {
 			this.progressReel = progressReel;
 			this.tensionReel = tensionReel;
 			this.progressIdle = progressIdle;
 			this.tensionIdle = tensionIdle;
+			this.timingPeriod = timingPeriod;
+			this.zoneMin = zoneMin;
+			this.zoneMax = zoneMax;
 		}
 	}
 
@@ -76,6 +87,8 @@ public final class FishingMinigameManager {
 		final InteractionHand hand;
 		final Difficulty difficulty;
 		final long startTick;
+		// Tier umpan yang dipakai untuk lemparan ini (0=tanpa,1=cacing,2=udang,3=emas).
+		final int baitTier;
 		float progress;
 		float tension;
 		volatile boolean reeling;
@@ -84,21 +97,75 @@ public final class FishingMinigameManager {
 		long idleTicks;
 
 		Session(FishingHook hook, InteractionHand hand, Difficulty difficulty, float progress, float tension,
-				long startTick) {
+				long startTick, int baitTier) {
 			this.hook = hook;
 			this.hand = hand;
 			this.difficulty = difficulty;
 			this.progress = progress;
 			this.tension = tension;
 			this.startTick = startTick;
+			this.baitTier = baitTier;
+		}
+
+		// Posisi marker timing 0–100: bolak-balik sin-like (segitiga) per periode.
+		float timingPos(final long tick) {
+			long period = difficulty.timingPeriod;
+			long elapsed = Math.max(0L, tick - startTick);
+			long phase = elapsed % (2L * period);
+			float t = phase < period ? (float) phase / (float) period : 2.0f - (float) phase / (float) period;
+			return t * 100.0f;
+		}
+
+		// Umpan emas melebarkan zona sempurna; tier lain tanpa efek zona.
+		float zoneMin() {
+			return Math.max(0.0f, difficulty.zoneMin - baitTier * 2.0f);
+		}
+
+		float zoneMax() {
+			return Math.min(100.0f, difficulty.zoneMax + baitTier * 2.0f);
+		}
+
+		boolean inZone(final long tick) {
+			float pos = timingPos(tick);
+			return pos >= zoneMin() && pos <= zoneMax();
 		}
 	}
+
+	// Umpan untuk lemparan berikutnya per pemain (didaftarkan CustomRodItem
+	// saat melempar; dikonsumsi saat sesi minigame dimulai).
+	private static final Map<UUID, Integer> PENDING_BAIT = new HashMap<>();
+
+	public static void offerBait(final UUID playerId, final int baitTier) {
+		if (baitTier > 0) {
+			PENDING_BAIT.put(playerId, baitTier);
+		}
+	}
+
+	// Snapshot sebelum retrieve sukses: selisih inventaris + item entity baru
+	// di tanah pada tick berikutnya dipakai mencatat tangkapan ke jurnal.
+	private static final class PendingCatch {
+		final Map<net.minecraft.world.item.Item, Integer> invBefore = new HashMap<>();
+		final Set<UUID> entitiesBefore = new HashSet<>();
+		final long dueTick;
+
+		PendingCatch(final long dueTick) {
+			this.dueTick = dueTick;
+		}
+	}
+
+	private static final Map<UUID, PendingCatch> PENDING_CATCHES = new HashMap<>();
+
+	// Ukuran tangkapan acak per indeks ikan (cm): sarden kecil ... tuna besar.
+	private static final int[][] SIZE_RANGE = {
+		{8, 18}, {15, 35}, {20, 50}, {18, 40}, {40, 90}, {30, 70}
+	};
 
 	private FishingMinigameManager() {
 	}
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(FishingSyncPayload.TYPE, FishingSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(FishingJournalPayload.TYPE, FishingJournalPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(FishingReelPayload.TYPE, FishingReelPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(FishingReelPayload.TYPE, (payload, context) -> {
 			// Receiver jalan di thread network: mutasi sesi harus di server thread
@@ -120,9 +187,16 @@ public final class FishingMinigameManager {
 			});
 		});
 		ServerTickEvents.END_SERVER_TICK.register(FishingMinigameManager::onServerTick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-			SESSIONS.remove(handler.player.getUUID()));
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> SESSIONS.clear());
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			SESSIONS.remove(handler.player.getUUID());
+			PENDING_BAIT.remove(handler.player.getUUID());
+			PENDING_CATCHES.remove(handler.player.getUUID());
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			SESSIONS.clear();
+			PENDING_BAIT.clear();
+			PENDING_CATCHES.clear();
+		});
 	}
 
 	// Dipakai FishingHookMinigameMixin: true bila kail ini sedang dalam sesi.
@@ -174,7 +248,7 @@ public final class FishingMinigameManager {
 	public static void reset(Player player) {
 		Session removed = SESSIONS.remove(player.getUUID());
 		if (removed != null && player instanceof ServerPlayer serverPlayer) {
-			sync(serverPlayer, removed.progress, removed.tension, false);
+			sync(serverPlayer, removed, false);
 			if (removed.hook != null && !removed.hook.isRemoved() && player.fishing == removed.hook) {
 				unfreezeHook(removed.hook);
 			}
@@ -183,6 +257,7 @@ public final class FishingMinigameManager {
 
 	private static void onServerTick(MinecraftServer server) {
 		long tick = server.getTickCount();
+		processPendingCatches(server, tick);
 		boolean enabled = true;
 		boolean showHud = tick % 2L == 0L;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -202,14 +277,16 @@ public final class FishingMinigameManager {
 						&& ((FishingHookAccessor) hook).fishinglife$isBiting()) {
 					InteractionHand hand = rodHand(player);
 					if (hand != null) {
-						session = new Session(hook, hand, rollDifficulty(player),
+						Integer pendingBait = PENDING_BAIT.remove(player.getUUID());
+						int baitTier = pendingBait == null ? 0 : pendingBait;
+						session = new Session(hook, hand, rollDifficulty(player, hook, baitTier),
 							30.0F,
-							10.0F, tick);
+							10.0F, tick, baitTier);
 						session.wasSneaking = player.isShiftKeyDown();
 						SESSIONS.put(player.getUUID(), session);
 						freezeHook(hook);
 						splashAt(player, hook, 10, 0.25D);
-						sync(player, session.progress, session.tension, true);
+						sync(player, session, true);
 					}
 				}
 				continue;
@@ -246,6 +323,15 @@ public final class FishingMinigameManager {
 			float progressMult = (float) 1.0D;
 			float tensionMult = (float) 1.0D;
 			if (reeling) {
+				// Timing bar: reeling di zona sempurna = progress ×1.6 & tension
+				// ×0.45; di luar zona tension ×1.2 (ikan meronta).
+				boolean perfect = session.inZone(tick);
+				if (perfect) {
+					progressMult = 1.6f;
+					tensionMult = 0.45f;
+				} else {
+					tensionMult = 1.2f;
+				}
 				session.progress += session.difficulty.progressReel * progressMult;
 				session.tension += session.difficulty.tensionReel * tensionMult;
 			} else {
@@ -264,7 +350,7 @@ public final class FishingMinigameManager {
 			}
 			freezeHook(session.hook);
 			if (showHud) {
-				sync(player, session.progress, session.tension, true);
+				sync(player, session, true);
 			}
 		}
 		// Sapu sesi pemain yang sudah tidak ada di daftar (mis. keluar tanpa DISCONNECT terdaftar).
@@ -288,11 +374,108 @@ public final class FishingMinigameManager {
 		return Math.max(0.0f, Math.min(100.0f, value));
 	}
 
+	// Snapshot inventaris ikan + item entity di sekitar sebelum retrieve,
+	// untuk pencatatan jurnal pada tick berikutnya (processPendingCatches).
+	private static PendingCatch snapshotCatch(final ServerPlayer player) {
+		long dueTick = player.level().getServer() != null
+				? player.level().getServer().getTickCount() + 2L : Long.MAX_VALUE;
+		PendingCatch pending = new PendingCatch(dueTick);
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack invStack = player.getInventory().getItem(i);
+			if (!invStack.isEmpty() && ModItems.FISH_RAW.contains(invStack.getItem())) {
+				pending.invBefore.merge(invStack.getItem(), invStack.getCount(), Integer::sum);
+			}
+		}
+		for (ItemEntity entity : player.level().getEntitiesOfClass(ItemEntity.class,
+				player.getBoundingBox().inflate(6.0D))) {
+			pending.entitiesBefore.add(entity.getUUID());
+		}
+		return pending;
+	}
+
+	private static void processPendingCatches(final MinecraftServer server, final long tick) {
+		if (PENDING_CATCHES.isEmpty()) {
+			return;
+		}
+		Iterator<Map.Entry<UUID, PendingCatch>> it = PENDING_CATCHES.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<UUID, PendingCatch> entry = it.next();
+			if (tick < entry.getValue().dueTick) {
+				continue;
+			}
+			it.remove();
+			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+			if (player == null || !(player.level() instanceof ServerLevel serverLevel)) {
+				continue;
+			}
+			Map<net.minecraft.world.item.Item, Integer> gained = new HashMap<>(entry.getValue().invBefore);
+			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+				ItemStack invStack = player.getInventory().getItem(i);
+				if (!invStack.isEmpty() && ModItems.FISH_RAW.contains(invStack.getItem())) {
+					gained.merge(invStack.getItem(), -invStack.getCount(), Integer::sum);
+				}
+			}
+			for (ItemEntity entity : serverLevel.getEntitiesOfClass(ItemEntity.class,
+					player.getBoundingBox().inflate(6.0D))) {
+				if (!entry.getValue().entitiesBefore.contains(entity.getUUID())) {
+					ItemStack dropped = entity.getItem();
+					if (!dropped.isEmpty() && ModItems.FISH_RAW.contains(dropped.getItem())) {
+						// Tanda negatif: amount = -gained di bawah.
+						gained.merge(dropped.getItem(), -dropped.getCount(), Integer::sum);
+					}
+				}
+			}
+			FishingCollectionState state = FishingCollectionState.obtain(serverLevel);
+			for (Map.Entry<net.minecraft.world.item.Item, Integer> gain : gained.entrySet()) {
+				int amount = -gain.getValue();
+				int fishIdx = ModItems.FISH_RAW.indexOf(gain.getKey());
+				if (amount > 0 && fishIdx >= 0) {
+					RandomSource random = serverLevel.getRandom();
+					for (int i = 0; i < amount; i++) {
+						int sizeCm = SIZE_RANGE[fishIdx][0]
+								+ random.nextInt(SIZE_RANGE[fishIdx][1] - SIZE_RANGE[fishIdx][0] + 1);
+						state.recordCatch(player.getUUID(), fishIdx, sizeCm, 1);
+					}
+				}
+			}
+		}
+	}
+
+	// Bonus cuaca/waktu saat tangkapan berhasil: hujan memberi ikan kecil
+	// ekstra & kadang koin tembaga; malam memberi lele/sidat ekstra & kadang
+	// koin perak. Dijatuhkan di kaki pemain (tercatat jurnal bila ikan).
+	private static void weatherBonus(final ServerPlayer player, final FishingHook hook) {
+		RandomSource random = player.level().getRandom();
+		boolean raining = player.level().isRainingAt(hook.blockPosition());
+		long timeOfDay = (player.level() instanceof ServerLevel sl
+				? sl.getOverworldClockTime() : player.level().getGameTime()) % 24000L;
+		boolean night = timeOfDay >= 13000L && timeOfDay < 23000L;
+		if (raining) {
+			if (random.nextFloat() < 0.25f) {
+				int idx = random.nextBoolean() ? 0 : 1;
+				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+			}
+			if (random.nextFloat() < (player.level().isThundering() ? 0.20f : 0.08f)) {
+				player.drop(new ItemStack(ModItems.COIN_COPPER), false);
+			}
+		}
+		if (night) {
+			if (random.nextFloat() < 0.20f) {
+				int idx = random.nextBoolean() ? 2 : 5;
+				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+			}
+			if (random.nextFloat() < 0.05f) {
+				player.drop(new ItemStack(ModItems.COIN_SILVER), false);
+			}
+		}
+	}
+
 	private static void succeed(ServerPlayer player, Session session) {
 		splashAt(player, session.hook, 22, 0.45D);
 		// Lepas sesi dulu supaya retrieve tidak terintercept mixin.
 		endSessionRaw(player);
-		sync(player, session.progress, session.tension, false);
+		sync(player, session, false);
+		PendingCatch pending = snapshotCatch(player);
 		ItemStack stack = player.getItemInHand(session.hand);
 		FishingHookAccessor accessor = (FishingHookAccessor) session.hook;
 		accessor.fishinglife$setNibble(Math.max(FROZEN_NIBBLE, 10));
@@ -301,13 +484,15 @@ public final class FishingMinigameManager {
 		if (damage > 0 && !stack.isEmpty()) {
 			stack.hurtAndBreak(damage, player, session.hand.asEquipmentSlot());
 		}
+		weatherBonus(player, session.hook);
+		PENDING_CATCHES.put(player.getUUID(), pending);
 		player.sendOverlayMessage(Component.translatable(
 				"message.fishing_life.fishing.success").withStyle(ChatFormatting.GREEN));
 	}
 
 	private static void snapLine(ServerPlayer player, Session session) {
 		endSessionRaw(player);
-		sync(player, session.progress, session.tension, false);
+		sync(player, session, false);
 		session.hook.discard();
 		player.fishing = null;
 		ItemStack stack = player.getItemInHand(session.hand);
@@ -323,7 +508,7 @@ public final class FishingMinigameManager {
 	private static void endSession(ServerPlayer player) {
 		Session removed = endSessionRaw(player);
 		if (removed != null) {
-			sync(player, removed.progress, removed.tension, false);
+			sync(player, removed, false);
 			// Sesi batal/kedaluwarsa: lepas gigitan yang dibekukan supaya kail
 			// bisa di-retrieve biasa / menunggu gigitan berikutnya.
 			if (removed.hook != null && !removed.hook.isRemoved() && player.fishing == removed.hook) {
@@ -336,8 +521,14 @@ public final class FishingMinigameManager {
 		return SESSIONS.remove(player.getUUID());
 	}
 
-	private static void sync(ServerPlayer player, float progress, float tension, boolean active) {
-		ServerPlayNetworking.send(player, new FishingSyncPayload(progress, tension, active));
+	private static void sync(ServerPlayer player, Session session, boolean active) {
+		long tick = session.startTick;
+		MinecraftServer server = player.level().getServer();
+		if (server != null) {
+			tick = server.getTickCount();
+		}
+		ServerPlayNetworking.send(player, new FishingSyncPayload(session.progress, session.tension,
+				session.timingPos(tick), session.zoneMin(), session.zoneMax(), active));
 	}
 
 	private static boolean holdsRod(ServerPlayer player, net.minecraft.world.item.Item rod) {
@@ -345,24 +536,57 @@ public final class FishingMinigameManager {
 			|| player.getItemInHand(InteractionHand.OFF_HAND).is(rod);
 	}
 
-	private static Difficulty rollDifficulty(ServerPlayer player) {
+	private static Difficulty rollDifficulty(ServerPlayer player, FishingHook hook, int baitTier) {
 		RandomSource random = player.level().getRandom();
 		float roll = random.nextFloat();
 		// Rod kustom lebih mudah sesuai tier; joran biasa paling sulit.
 		// Golden Dragon langka 2%/kuat 20%; Kings+Blue Dragon 4%/26%;
-		// Regular 7%/28%; biasa 10%/30%.
+		// Regular 7%/28%; biasa 10%/30%. Varian upgraded satu tier lebih mudah.
 		float rareChance = 0.10f;
 		float strongChance = 0.30f;
-		if (holdsRod(player, ModItems.GOLDEN_DRAGON_ROD)) {
+		if (holdsRod(player, ModItems.GOLDEN_DRAGON_ROD_UPGRADED)) {
+			rareChance = 0.01f;
+			strongChance = 0.16f;
+		} else if (holdsRod(player, ModItems.GOLDEN_DRAGON_ROD)) {
 			rareChance = 0.02f;
 			strongChance = 0.20f;
+		} else if (holdsRod(player, ModItems.KINGS_BLUE_ROD_UPGRADED)
+				|| holdsRod(player, ModItems.BLUE_DRAGON_ROD_UPGRADED)) {
+			rareChance = 0.02f;
+			strongChance = 0.22f;
 		} else if (holdsRod(player, ModItems.KINGS_BLUE_ROD) || holdsRod(player, ModItems.BLUE_DRAGON_ROD)) {
 			rareChance = 0.04f;
 			strongChance = 0.26f;
+		} else if (holdsRod(player, ModItems.REGULAR_ROD_UPGRADED)) {
+			rareChance = 0.04f;
+			strongChance = 0.24f;
 		} else if (holdsRod(player, ModItems.REGULAR_ROD)) {
 			rareChance = 0.07f;
 			strongChance = 0.28f;
 		}
+		// Cuaca/waktu: hujan & malam sedikit menurunkan peluang RARE/STRONG
+		// (ikan besar lebih aktif); kompensasi ditangani bonus tangkapan.
+		boolean raining = hook != null && player.level().isRainingAt(hook.blockPosition());
+		long timeOfDay = (player.level() instanceof ServerLevel sl
+				? sl.getOverworldClockTime() : player.level().getGameTime()) % 24000L;
+		boolean night = timeOfDay >= 13000L && timeOfDay < 23000L;
+		if (raining) {
+			rareChance *= 0.8f;
+			strongChance *= 0.95f;
+		}
+		if (night) {
+			rareChance *= 0.85f;
+			strongChance *= 0.95f;
+		}
+		// Umpan: tier 1/2/3 menurunkan peluang sulit bertahap.
+		float baitMult = switch (baitTier) {
+			case 1 -> 0.9f;
+			case 2 -> 0.8f;
+			case 3 -> 0.65f;
+			default -> 1.0f;
+		};
+		rareChance *= baitMult;
+		strongChance *= baitMult;
 		if (roll < rareChance) {
 			return Difficulty.RARE;
 		}

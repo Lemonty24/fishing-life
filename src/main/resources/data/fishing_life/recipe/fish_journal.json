@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "minecraft:paper",
+  "minecraft:paper",
+  "minecraft:string"
+ ],
+ "result": {
+  "id": "fishing_life:fish_journal",
+  "count": 1
+ }
+}

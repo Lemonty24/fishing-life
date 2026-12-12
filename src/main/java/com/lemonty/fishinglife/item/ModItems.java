@@ -36,6 +36,19 @@ public final class ModItems {
 	public static Item REGULAR_ROD;
 	public static Item BLUE_DRAGON_ROD;
 	public static Item GOLDEN_DRAGON_ROD;
+	// Varian upgraded (rod + Rod Upgrade Kit): lebih awet & luck/lure lebih baik.
+	public static Item KINGS_BLUE_ROD_UPGRADED;
+	public static Item REGULAR_ROD_UPGRADED;
+	public static Item BLUE_DRAGON_ROD_UPGRADED;
+	public static Item GOLDEN_DRAGON_ROD_UPGRADED;
+
+	// Umpan (dipakai otomatis saat melempar joran kustom dari tangan satunya).
+	public static Item WORM_BAIT;
+	public static Item SHRIMP_BAIT;
+	public static Item GOLDEN_BAIT;
+
+	public static Item ROD_UPGRADE_KIT;
+	public static Item FISH_JOURNAL;
 
 	public static Item FISHERMAN_SPAWN_EGG;
 
@@ -53,6 +66,12 @@ public final class ModItems {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
 		return Registry.register(BuiltInRegistries.ITEM, key,
 				new CustomRodItem(props.setId(key), luckBonus, lureReduction));
+	}
+
+	private static FishJournalItem registerJournal(String path, Item.Properties props) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
+		return Registry.register(BuiltInRegistries.ITEM, key,
+				new FishJournalItem(props.setId(key)));
 	}
 
 	private static SpawnEggItem registerSpawnEgg(String path, Item.Properties props) {
@@ -97,6 +116,20 @@ public final class ModItems {
 				.durability(768).rarity(Rarity.EPIC), 2, 50);
 		GOLDEN_DRAGON_ROD = registerRod("golden_dragon_rod", new Item.Properties()
 				.durability(1024).rarity(Rarity.EPIC), 3, 60);
+		REGULAR_ROD_UPGRADED = registerRod("regular_rod_upgraded", new Item.Properties()
+				.durability(384).rarity(Rarity.RARE), 2, 40);
+		KINGS_BLUE_ROD_UPGRADED = registerRod("kings_blue_rod_upgraded", new Item.Properties()
+				.durability(768).rarity(Rarity.EPIC), 3, 60);
+		BLUE_DRAGON_ROD_UPGRADED = registerRod("blue_dragon_rod_upgraded", new Item.Properties()
+				.durability(1152).rarity(Rarity.EPIC), 3, 75);
+		GOLDEN_DRAGON_ROD_UPGRADED = registerRod("golden_dragon_rod_upgraded", new Item.Properties()
+				.durability(1536).rarity(Rarity.EPIC), 4, 90);
+
+		WORM_BAIT = register("worm_bait", new Item.Properties().stacksTo(64));
+		SHRIMP_BAIT = register("shrimp_bait", new Item.Properties().stacksTo(64));
+		GOLDEN_BAIT = register("golden_bait", new Item.Properties().stacksTo(64));
+		ROD_UPGRADE_KIT = register("rod_upgrade_kit", new Item.Properties().stacksTo(16));
+		FISH_JOURNAL = registerJournal("fish_journal", new Item.Properties().stacksTo(1));
 
 		FISHERMAN_SPAWN_EGG = registerSpawnEgg("fisherman_spawn_egg",
 				new Item.Properties().spawnEgg(ModEntities.FISHERMAN));
@@ -122,6 +155,15 @@ public final class ModItems {
 						out.accept(REGULAR_ROD);
 						out.accept(BLUE_DRAGON_ROD);
 						out.accept(GOLDEN_DRAGON_ROD);
+						out.accept(REGULAR_ROD_UPGRADED);
+						out.accept(KINGS_BLUE_ROD_UPGRADED);
+						out.accept(BLUE_DRAGON_ROD_UPGRADED);
+						out.accept(GOLDEN_DRAGON_ROD_UPGRADED);
+						out.accept(WORM_BAIT);
+						out.accept(SHRIMP_BAIT);
+						out.accept(GOLDEN_BAIT);
+						out.accept(ROD_UPGRADE_KIT);
+						out.accept(FISH_JOURNAL);
 						out.accept(FISHERMAN_SPAWN_EGG);
 						out.accept(com.lemonty.fishinglife.block.ModBlocks.RECYCLE_BLOCK_ITEM);
 					})

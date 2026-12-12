@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "fishing_life:golden_dragon_rod",
+  "fishing_life:rod_upgrade_kit"
+ ],
+ "result": {
+  "id": "fishing_life:golden_dragon_rod_upgraded",
+  "count": 1
+ }
+}

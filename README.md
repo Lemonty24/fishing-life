@@ -8,7 +8,7 @@ suara, atau nama dari mod/addon pihak ketiga mana pun.
 Ikon mod ini adalah nelayan pixel-art orisinal yang sedang memegang ikan
 beserta jorannya.
 
-## Fitur v0.1
+## Fitur v0.2
 
 - **6 ikan mentah + 6 ikan matang**: sarden, bass, lele, kakap, tuna, sidat —
   masuk loot mancing kustom (sarden paling umum, sidat paling langka), bisa
@@ -16,8 +16,25 @@ beserta jorannya.
 - **4 joran bertier** (model 3D kustom, seperti joran vanilla):
   Regular Rod → Kings Blue Rod → Blue Dragon Rod → Golden Dragon Rod,
   makin tinggi tier makin besar bonus luck kail + gigitan lebih cepat.
-- **Minigame memancing**: tahan klik kanan untuk menarik ikan; jaga progres
-  sambil jangan sampai ketegangan senar meledak (senar putus).
+- **Minigame memancing + timing bar**: tahan klik kanan untuk menarik ikan;
+  marker timing bergerak bolak-balik — tahan saat marker berada di zona
+  hijau untuk progres cepat & ketegangan rendah. Jaga progres sambil
+  jangan sampai ketegangan senar meledak (senar putus).
+- **Cuaca & waktu memengaruhi hasil**: hujan memberi ikan kecil ekstra
+  (dan kadang koin tembaga, lebih sering saat badai); malam memberi lele/
+  sidat ekstra (dan kadang koin perak). Sesuai kesulitan ikan.
+- **Jurnal Ikan**: klik kanan item jurnal untuk membuka layar koleksi —
+  jumlah tangkapan & rekor ukuran (cm) per ikan, total, dan quest aktif.
+  Tersimpan permanen per pemain.
+- **Quest Fisherman**: sneak + klik kanan Fisherman untuk terima quest
+  "tangkap N ikan jenis tertentu"; setor dengan cara yang sama untuk
+  hadiah koin sesuai kelangkaan ikan.
+- **Umpan**: Cacing (dari dirt), Udang (sarden + prismarine), Emas
+  (gold + string + glowstone dust). Taruh di tangan satunya joran —
+  terpakai otomatis saat melempar: gigitan lebih cepat, luck lebih
+  tinggi, dan minigame lebih mudah.
+- **Rod Upgrade**: Rod Upgrade Kit (besi + string + koin emas) + joran =
+  varian upgraded yang lebih awet dengan luck/lure lebih baik.
 - **Loot mancing kustom**: tabel fish/junk/treasure sendiri — termasuk
   `plastic_scrap` sebagai sampah pancingan dan koin sebagai harta karun.
 - **Koin** tembaga, perak, emas, berlian, zamrud (mata uang perdagangan).
@@ -47,12 +64,12 @@ Tidak ada dependensi mod lain.
 
 ```bash
 ./gradlew build
-# jar hasil: build/libs/fishing-life-0.1.0.jar (+ sources jar)
+# jar hasil: build/libs/fishing-life-0.2.0.jar (+ sources jar)
 ```
 
 Pasang jar ke folder `mods` seperti mod Fabric biasa.
 
-## Roadmap (belum ada di v0.1)
+## Roadmap (belum ada di v0.2)
 
 - Geser kamera orang-pertama + animasi joran prosedural saat minigame
 - Supply Crate dari loot treasure

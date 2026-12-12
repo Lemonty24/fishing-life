@@ -2,6 +2,7 @@ package com.lemonty.fishinglife.client;
 
 import com.lemonty.fishinglife.FishingLife;
 import com.lemonty.fishinglife.entity.ModEntities;
+import com.lemonty.fishinglife.fishing.FishingJournalPayload;
 import com.lemonty.fishinglife.fishing.FishingReelPayload;
 import com.lemonty.fishinglife.fishing.FishingSyncPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -18,7 +19,11 @@ public class FishingLifeClient implements ClientModInitializer {
 		EntityRenderers.register(ModEntities.FISHERMAN, FishermanRenderer::new);
 		ClientPlayNetworking.registerGlobalReceiver(FishingSyncPayload.TYPE,
 			(payload, context) -> context.client().execute(() ->
-				ClientFishing.set(payload.progress(), payload.tension(), payload.active())));
+				ClientFishing.set(payload.progress(), payload.tension(), payload.timing(),
+						payload.timingZoneMin(), payload.timingZoneMax(), payload.active())));
+		ClientPlayNetworking.registerGlobalReceiver(FishingJournalPayload.TYPE,
+			(payload, context) -> context.client().execute(() ->
+				context.client().setScreenAndShow(new FishJournalScreen(payload))));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientFishing.tickCameraBlend();
 			ClientFishing.tickFishingAnimation();

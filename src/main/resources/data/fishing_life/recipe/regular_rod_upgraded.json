@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  "fishing_life:regular_rod",
+  "fishing_life:rod_upgrade_kit"
+ ],
+ "result": {
+  "id": "fishing_life:regular_rod_upgraded",
+  "count": 1
+ }
+}
