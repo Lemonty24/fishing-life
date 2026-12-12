@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "experience": 0.35,
+ "cookingtime": 200,
+ "group": "cooked_fish",
+ "ingredient": "fishing_life:raw_blacktip_reef_shark",
+ "result": {
+  "id": "fishing_life:cooked_blacktip_reef_shark",
+  "count": 1
+ }
+}

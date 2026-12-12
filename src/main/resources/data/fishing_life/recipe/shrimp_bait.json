@@ -1,7 +1,7 @@
 {
  "type": "minecraft:crafting_shapeless",
  "ingredients": [
-  "fishing_life:raw_sardine",
+  "fishing_life:raw_redfin_pickerel",
   "minecraft:prismarine_shard"
  ],
  "result": {

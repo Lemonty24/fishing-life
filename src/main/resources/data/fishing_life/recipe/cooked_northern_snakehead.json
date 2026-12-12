@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "experience": 0.35,
+ "cookingtime": 200,
+ "group": "cooked_fish",
+ "ingredient": "fishing_life:raw_northern_snakehead",
+ "result": {
+  "id": "fishing_life:cooked_northern_snakehead",
+  "count": 1
+ }
+}

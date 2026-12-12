@@ -1,5 +1,6 @@
 package com.lemonty.fishinglife.fishing;
 
+import com.lemonty.fishinglife.item.CustomRodItem;
 import com.lemonty.fishinglife.item.ModItems;
 import com.lemonty.fishinglife.mixin.FishingHookAccessor;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -41,6 +42,8 @@ import java.util.UUID;
 // untuk pembekuan jendela gigitan & pencegahan retrieve prematur.
 // Shift (sneak) membatalkan sesi tanpa memutus senar.
 public final class FishingMinigameManager {
+	private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
 	private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 	// Jendela segar laporan reeling dari client (tick); lewat ini dianggap lepas.
 	private static final long REEL_FRESH_TICKS = 10L;
@@ -88,15 +91,46 @@ public final class FishingMinigameManager {
 	}
 
 	private static final class Session {
+		enum Phase { WAITING, HOOKSET, FIGHT, LANDING }
+		enum FishState { CALM, RUN, JUMP }
+
 		final FishingHook hook;
 		final InteractionHand hand;
-		final Difficulty difficulty;
+		Difficulty difficulty; // di-roll ulang saat gigitan (fase WAITING->HOOKSET)
 		final long startTick;
 		// Tier umpan yang dipakai untuk lemparan ini (0=tanpa,1=cacing,2=udang,3=emas).
 		final int baitTier;
 		// Spot v0.3: tipe bioma & kualitas di posisi kail saat gigitan mulai.
 		final FishingSpot.Type spotType;
 		final FishingSpot.Quality spotQuality;
+		// Level joran saat sesi dimulai: menentukan tier ikan yang bisa muncul.
+		final int rodLevel;
+		final FishingMechanicsConfig.RodGear gear;
+		Phase phase = Phase.WAITING;
+		FishConfig.SpeciesDef chosen = null;
+		int chosenLengthCm = 0;
+		double chosenWeightKg = 0.0D;
+		double stamina = 0.0D;
+		double maxStamina = 1.0D;
+		double distance01 = 1.0D;
+		double drag01 = 0.5D;
+		double tensionAbs = 10.0D;
+		long fightTicks = 0L;
+		long waitingStartTick = 0L;
+		long hooksetStartTick = 0L;
+		long hooksetDeadlineTick = 0L;
+		long hooksetWindowTicks = 12L;
+		long landingDeadlineTick = 0L;
+		FishState fishState = FishState.CALM;
+		long stateTicksLeft = 40L;
+		int breakTicks = 0;
+		float activity = 0.5f;
+		long nextNibbleTick = 0L;
+		int nibblesLeft = 0;
+		int bobberState = 0;
+		boolean landingRetryUsed = false;
+		volatile boolean landingPressed = false;
+		boolean prevReeling = false;
 		float progress;
 		float tension;
 		volatile boolean reeling;
@@ -105,7 +139,8 @@ public final class FishingMinigameManager {
 		long idleTicks;
 
 		Session(FishingHook hook, InteractionHand hand, Difficulty difficulty, float progress, float tension,
-				long startTick, int baitTier, FishingSpot.Type spotType, FishingSpot.Quality spotQuality) {
+				long startTick, int baitTier, FishingSpot.Type spotType, FishingSpot.Quality spotQuality,
+				int rodLevel) {
 			this.hook = hook;
 			this.hand = hand;
 			this.difficulty = difficulty;
@@ -115,6 +150,9 @@ public final class FishingMinigameManager {
 			this.baitTier = baitTier;
 			this.spotType = spotType;
 			this.spotQuality = spotQuality;
+			this.rodLevel = rodLevel;
+			this.gear = FishingMechanicsConfig.gearForLevel(rodLevel);
+			this.waitingStartTick = startTick;
 		}
 
 		// Posisi marker timing 0–100: bolak-balik sin-like (segitiga) per periode.
@@ -170,19 +208,18 @@ public final class FishingMinigameManager {
 		float shinyBonus = 0.0f;
 		// Sesi bos legendaris v0.4: dicatat terpisah di jurnal & turnamen.
 		boolean legendary = false;
+		// Level joran sesi tangkapan (konteks pencatatan).
+		int rodLevel = 1;
 
+		String chosenSpeciesId = null;
+		int baseLengthCm = 0;
+		long fightTicks = 0L;
 		PendingCatch(final long dueTick) {
 			this.dueTick = dueTick;
 		}
 	}
 
 	private static final Map<UUID, PendingCatch> PENDING_CATCHES = new HashMap<>();
-
-	// Ukuran tangkapan acak per indeks ikan (cm): sarden kecil ... tuna besar.
-	private static final int[][] SIZE_RANGE = {
-		{8, 18}, {15, 35}, {20, 50}, {18, 40}, {40, 90}, {30, 70},
-		{12, 30}, {6, 14}, {10, 25}, {15, 35}
-	};
 
 	private FishingMinigameManager() {
 	}
@@ -191,6 +228,15 @@ public final class FishingMinigameManager {
 		PayloadTypeRegistry.clientboundPlay().register(FishingSyncPayload.TYPE, FishingSyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(FishingJournalPayload.TYPE, FishingJournalPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(FishingReelPayload.TYPE, FishingReelPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(FishingCastPayload.TYPE, FishingCastPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(FishingCastPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			MinecraftServer server = player.level().getServer();
+			if (server == null) {
+				return;
+			}
+			server.execute(() -> CustomRodItem.chargedCast(player, payload.power(), payload.accuracy()));
+		});
 		ServerPlayNetworking.registerGlobalReceiver(FishingReelPayload.TYPE, (payload, context) -> {
 			// Receiver jalan di thread network: mutasi sesi harus di server thread
 			// (yang mengiterasi SESSIONS tiap tick), bukan balapan di HashMap.
@@ -205,6 +251,10 @@ public final class FishingMinigameManager {
 					return;
 				}
 				session.reeling = payload.reeling();
+							session.drag01 = Math.max(0.0D, Math.min(1.0D, payload.drag()));
+							if (payload.landingPressed()) {
+								session.landingPressed = true;
+							}
 				if (payload.reeling()) {
 					session.lastReelTick = server.getTickCount();
 				}
@@ -298,7 +348,7 @@ public final class FishingMinigameManager {
 				// dulu sesi dibuat lalu langsung dibatalkan sneak di tick sama.
 				if (hook != null && !hook.isRemoved() && hook.isInWater() && player.isAlive()
 						&& !player.isSpectator() && !player.isShiftKeyDown()
-						&& ((FishingHookAccessor) hook).fishinglife$isBiting()) {
+						) {
 					InteractionHand hand = rodHand(player);
 					if (hand != null) {
 						Integer pendingBait = PENDING_BAIT.remove(player.getUUID());
@@ -308,12 +358,18 @@ public final class FishingMinigameManager {
 						FishingSpot.Spot spot = player.level() instanceof ServerLevel serverLevel
 								? FishingSpot.detect(serverLevel, hook.blockPosition(), inBoat)
 								: new FishingSpot.Spot(FishingSpot.Type.LAKE, FishingSpot.Quality.POOR, 0);
-						session = new Session(hook, hand, rollDifficulty(player, hook, baitTier, spot),
+						session = new Session(hook, hand, Difficulty.COMMON,
 							30.0F,
-							10.0F, tick, baitTier, spot.type(), spot.quality());
+							10.0F, tick, baitTier, spot.type(), spot.quality(),
+							CustomRodItem.rodLevelOf(player.getItemInHand(hand)));
 						session.wasSneaking = player.isShiftKeyDown();
+						session.activity = (player.level() instanceof ServerLevel slActivity)
+								? FishingSpot.activity(spot, slActivity, hook.blockPosition(), baitTier) : 0.5f;
+						session.waitingStartTick = tick;
+						session.nibblesLeft = 1 + player.level().getRandom().nextInt(3);
+						session.nextNibbleTick = tick + 40L + player.level().getRandom().nextInt(60);
 						SESSIONS.put(player.getUUID(), session);
-						freezeHook(hook);
+						((FishingHookAccessor) hook).fishinglife$setTimeUntilHooked(100000);
 						splashAt(player, hook, 10, 0.25D);
 						player.sendOverlayMessage(Component.translatable("spot.fishing_life.info",
 								Component.translatable(spot.type().langKey()),
@@ -338,7 +394,7 @@ public final class FishingMinigameManager {
 			// Sneak = batalkan sesi, hanya pada transisi tekan (bukan tiap tick
 			// selama shift ditahan, yang dulu membuat sesi berkedip berulang).
 			boolean sneakingNow = player.isShiftKeyDown();
-			if (sneakingNow && !session.wasSneaking) {
+			if (sneakingNow && !session.wasSneaking && (session.phase == Session.Phase.WAITING || session.phase == Session.Phase.HOOKSET)) {
 				endSession(player);
 				player.sendOverlayMessage(Component.translatable(
 						"message.fishing_life.fishing.cancelled").withStyle(ChatFormatting.GRAY));
@@ -348,47 +404,24 @@ public final class FishingMinigameManager {
 			boolean reeling = session.reeling && tick - session.lastReelTick <= REEL_FRESH_TICKS;
 			// Anti soft-lock: sesi kedaluwarsa / dibiarkan idle terlalu lama
 			// diakhiri dan gigitan dilepas agar kail kembali normal.
-			if (tick - session.startTick > SESSION_TIMEOUT_TICKS) {
+			if (session.phase == Session.Phase.WAITING && tick - session.waitingStartTick > 2400L) {
 				endSession(player);
 				continue;
 			}
 			if (reeling) {
 				session.idleTicks = 0L;
-			} else if (++session.idleTicks > IDLE_TIMEOUT_TICKS) {
+			} else if (session.phase == Session.Phase.FIGHT && ++session.idleTicks > IDLE_TIMEOUT_TICKS) {
 				endSession(player);
 				continue;
 			}
-			float progressMult = (float) 1.0D;
-			float tensionMult = (float) 1.0D;
-			if (reeling) {
-				// Timing bar: reeling di zona sempurna = progress ×1.6 & tension
-				// ×0.45; di luar zona tension ×1.2 (ikan meronta).
-				boolean perfect = session.inZone(tick);
-				if (perfect) {
-					progressMult = 1.6f;
-					tensionMult = 0.45f;
-				} else {
-					tensionMult = 1.2f;
+			tickPhase(player, session, tick, reeling);
+			if (SESSIONS.get(player.getUUID()) == session) {
+				if (session.phase != Session.Phase.WAITING) {
+					freezeHook(session.hook);
 				}
-				session.progress += session.difficulty.progressReel * progressMult;
-				session.tension += session.difficulty.tensionReel * tensionMult;
-			} else {
-				session.progress -= session.difficulty.progressIdle * progressMult;
-				session.tension -= session.difficulty.tensionIdle * tensionMult;
-			}
-			session.progress = clamp100(session.progress);
-			session.tension = clamp100(session.tension);
-			if (session.tension >= 100.0f) {
-				snapLine(player, session);
-				continue;
-			}
-			if (session.progress >= 100.0f) {
-				succeed(player, session);
-				continue;
-			}
-			freezeHook(session.hook);
-			if (showHud) {
-				sync(player, session, true);
+				if (showHud) {
+					sync(player, session, true);
+				}
 			}
 		}
 		// Sapu sesi pemain yang sudah tidak ada di daftar (mis. keluar tanpa DISCONNECT terdaftar).
@@ -464,43 +497,78 @@ public final class FishingMinigameManager {
 				}
 			}
 			FishingCollectionState state = FishingCollectionState.obtain(serverLevel);
-			// Legendaris v0.4: ukuran bos 120–200 cm (×pengali spot), dicatat
-			// terpisah + poin turnamen besar.
-			if (entry.getValue().legendary) {
-				RandomSource bossRandom = serverLevel.getRandom();
-				int bossSize = 120 + bossRandom.nextInt(81);
-				bossSize = Math.max(1, Math.round(bossSize * entry.getValue().sizeMult));
-				state.recordLegendary(player.getUUID(), bossSize);
-				FishingTournamentManager.addLegendaryPoints(player);
-				player.sendOverlayMessage(Component.translatable(
-						"message.fishing_life.fishing.legendary_caught",
-						bossSize).withStyle(ChatFormatting.GOLD));
-			}
+			// Ikan legendaris tier 6 yang tertangkap sesi ini (untuk pesan bos).
+			Component lastT6Name = null;
+			int lastT6Length = 0;
+						boolean chosenConsumed = false;
 			for (Map.Entry<net.minecraft.world.item.Item, Integer> gain : gained.entrySet()) {
 				int amount = -gain.getValue();
-				int fishIdx = ModItems.FISH_RAW.indexOf(gain.getKey());
-				if (amount > 0 && fishIdx >= 0) {
-					RandomSource random = serverLevel.getRandom();
-					for (int i = 0; i < amount; i++) {
-						int sizeCm = SIZE_RANGE[fishIdx][0]
-								+ random.nextInt(SIZE_RANGE[fishIdx][1] - SIZE_RANGE[fishIdx][0] + 1);
-						sizeCm = Math.max(1, Math.round(sizeCm * entry.getValue().sizeMult));
-						// Shiny v0.3: basis 1.5% + bonus spot; ukuran ×1.5–2.0.
-						boolean shiny = random.nextFloat() < 0.015f + entry.getValue().shinyBonus;
-						if (shiny) {
-							sizeCm = Math.round(sizeCm * (1.5f + random.nextFloat() * 0.5f));
+				if (amount <= 0) {
+					continue;
+				}
+				String speciesId = ModItems.speciesIdOf(gain.getKey());
+				if (speciesId == null) {
+					continue;
+				}
+				FishConfig.SpeciesDef def = FishConfig.byId(speciesId);
+				if (def == null) {
+					LOGGER.warn("Pending catch ikan tak dikenal, dilewati: {}", speciesId);
+					continue;
+				}
+				RandomSource random = serverLevel.getRandom();
+				Component fishName = Component.translatable("item.fishing_life.raw_" + speciesId);
+				for (int i = 0; i < amount; i++) {
+					// Panjang dulu (cm, mengikuti rentang ukuran spesies), lalu berat
+					// diturunkan dari panjang itu: w = (L/k)^3. Pengali spot & shiny
+					// memperpanjang ikan, sehingga beratnya ikut membesar.
+					int lengthCm;
+						if (!chosenConsumed && entry.getValue().chosenSpeciesId != null
+								&& entry.getValue().chosenSpeciesId.equals(speciesId) && entry.getValue().baseLengthCm > 0) {
+							lengthCm = entry.getValue().baseLengthCm;
+							chosenConsumed = true;
+						} else {
+							lengthCm = FishConfig.rollLengthCm(def, random);
+							lengthCm = Math.max(1, Math.round(lengthCm * entry.getValue().sizeMult));
 						}
-						state.recordCatch(player.getUUID(), fishIdx, sizeCm, 1, shiny);
-						// Turnamen v0.4: poin per ikan (ukuran + bonus shiny).
-						FishingTournamentManager.addPoints(player, sizeCm, shiny);
-						if (shiny) {
-							player.sendOverlayMessage(Component.translatable(
-									"message.fishing_life.fishing.shiny",
-									gain.getKey().getDefaultInstance().getHoverName())
-								.withStyle(ChatFormatting.GOLD));
-						}
+					boolean shiny = random.nextFloat() < 0.015f + entry.getValue().shinyBonus;
+					if (shiny) {
+						lengthCm = Math.max(1, Math.round(lengthCm * (1.5f + random.nextFloat() * 0.5f)));
+					}
+					double weightKg = FishConfig.weightFromLengthCm(def, lengthCm);
+					FishConfig.SizeCategory category = FishConfig.sizeCategoryFromLength(def, lengthCm);
+					int price = FishConfig.price(def, weightKg, category);
+					state.recordCatch(player.getUUID(), speciesId, weightKg, lengthCm, 1, shiny);
+					FishingTournamentManager.addPoints(player, lengthCm, shiny);
+					player.sendOverlayMessage(Component.translatable(
+						"message.fishing_life.fishing.caught",
+						fishName, def.tier(), FishConfig.formatWeight(weightKg), lengthCm,
+						Component.translatable(category.langKey()), price, String.format(java.util.Locale.ROOT, "%.1f", entry.getValue().fightTicks / 20.0))
+						.withStyle(ChatFormatting.GREEN));
+					if (shiny) {
+						player.sendOverlayMessage(Component.translatable(
+							"message.fishing_life.fishing.shiny",
+							gain.getKey().getDefaultInstance().getHoverName())
+							.withStyle(ChatFormatting.GOLD));
+					}
+					if (def.tier() == 6) {
+						state.recordLegendary(player.getUUID(), lengthCm);
+						lastT6Name = fishName;
+						lastT6Length = lengthCm;
 					}
 				}
+			}
+			// Sesi bos legendaris: poin turnamen besar + pesan khusus. Ikan tier 6
+			// yang dijatuhkan sudah dicatat di loop tangkapan di atas.
+			if (entry.getValue().legendary) {
+				FishingTournamentManager.addLegendaryPoints(player);
+				if (lastT6Name == null) {
+					lastT6Name = Component.translatable("item.fishing_life.raw_great_white_shark");
+					lastT6Length = FishConfig.rollLengthCm(FishConfig.byId("great_white_shark"),
+						serverLevel.getRandom());
+				}
+				player.sendOverlayMessage(Component.translatable(
+					"message.fishing_life.fishing.legendary_caught",
+					lastT6Name, lastT6Length).withStyle(ChatFormatting.GOLD));
 			}
 		}
 	}
@@ -516,8 +584,8 @@ public final class FishingMinigameManager {
 		boolean night = timeOfDay >= 13000L && timeOfDay < 23000L;
 		if (raining) {
 			if (random.nextFloat() < 0.25f) {
-				int idx = random.nextBoolean() ? 0 : 1;
-				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+				FishConfig.SpeciesDef def = FishConfig.pickTier(random, 1);
+				player.drop(new ItemStack(ModItems.rawItem(def.id())), false);
 			}
 			if (random.nextFloat() < (player.level().isThundering() ? 0.20f : 0.08f)) {
 				player.drop(new ItemStack(ModItems.COIN_COPPER), false);
@@ -525,8 +593,8 @@ public final class FishingMinigameManager {
 		}
 		if (night) {
 			if (random.nextFloat() < 0.20f) {
-				int idx = random.nextBoolean() ? 2 : 5;
-				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+				FishConfig.SpeciesDef def = FishConfig.pickTier(random, 1);
+				player.drop(new ItemStack(ModItems.rawItem(def.id())), false);
 			}
 			if (random.nextFloat() < 0.05f) {
 				player.drop(new ItemStack(ModItems.COIN_SILVER), false);
@@ -552,6 +620,267 @@ public final class FishingMinigameManager {
 		return new ItemStack(ModItems.COIN_GOLD, 2);
 	}
 
+
+	private static void tickPhase(final ServerPlayer player, final Session session, final long tick, final boolean reeling) {
+		switch (session.phase) {
+			case WAITING -> tickWaiting(player, session, tick);
+			case HOOKSET -> tickHookset(player, session, tick, reeling);
+			case FIGHT -> tickFight(player, session, tick, reeling);
+			case LANDING -> tickLanding(player, session, tick);
+		}
+		session.prevReeling = reeling;
+	}
+
+	private static void tickWaiting(final ServerPlayer player, final Session session, final long tick) {
+		FishingMechanicsConfig.Settings cfg = FishingMechanicsConfig.settings();
+		RandomSource random = player.level().getRandom();
+		FishingHookAccessor accessor = (FishingHookAccessor) session.hook;
+		accessor.fishinglife$setTimeUntilHooked(100000);
+		session.bobberState = 0;
+		if (session.nibblesLeft > 0 && tick >= session.nextNibbleTick) {
+			session.nibblesLeft--;
+			session.bobberState = 1;
+			accessor.fishinglife$setNibble(6);
+			splashAt(player, session.hook, 4, 0.15D);
+			session.nextNibbleTick = tick + 60L + random.nextInt(120);
+		}
+		if (tick - session.waitingStartTick >= 1200L) {
+			if (random.nextFloat() < cfg.baitOffChance()) {
+				endSession(player);
+				player.sendOverlayMessage(Component.translatable(
+					"message.fishing_life.fishing.bait_lost").withStyle(ChatFormatting.GRAY));
+				return;
+			}
+			session.waitingStartTick = tick;
+			session.nibblesLeft = 1 + random.nextInt(3);
+			session.nextNibbleTick = tick + 40L + random.nextInt(60);
+		}
+		float biteChance = session.activity * (float) cfg.biteBaseChancePerTick();
+		if (random.nextFloat() < biteChance) {
+			startBite(player, session, tick);
+		}
+	}
+
+	private static void startBite(final ServerPlayer player, final Session session, final long tick) {
+		RandomSource random = player.level().getRandom();
+		FishingSpot.Spot spot = new FishingSpot.Spot(session.spotType, session.spotQuality, 0);
+		session.difficulty = rollDifficulty(player, session.hook, session.baitTier, spot);
+		if (session.difficulty == Difficulty.LEGENDARY) {
+			session.chosen = FishConfig.pickTier(random, 6);
+			player.sendOverlayMessage(Component.translatable(
+				"message.fishing_life.fishing.legendary_bite").withStyle(ChatFormatting.GOLD));
+		} else {
+			session.chosen = FishConfig.pick(random, session.rodLevel,
+					FishingSpot.locationTags(session.spotType));
+		}
+		if (session.chosen == null) {
+			return;
+		}
+		float sizeMult = FishingSpot.sizeMult(session.spotQuality);
+		session.chosenLengthCm = Math.max(1, Math.round(
+				FishConfig.rollLengthCm(session.chosen, random) * sizeMult));
+		session.chosenWeightKg = FishConfig.weightFromLengthCm(session.chosen, session.chosenLengthCm);
+		session.phase = Session.Phase.HOOKSET;
+		session.bobberState = 2;
+		session.hooksetStartTick = tick;
+		session.hooksetWindowTicks = Math.max(5L,
+				Math.round(FishingMechanicsConfig.hooksetWindowSec(session.chosen.tier()) * 20.0D));
+		session.hooksetDeadlineTick = tick + session.hooksetWindowTicks;
+		((FishingHookAccessor) session.hook).fishinglife$setNibble(14);
+		splashAt(player, session.hook, 8, 0.3D);
+		player.level().playSound(null, session.hook.getX(), session.hook.getY(), session.hook.getZ(),
+				SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.6f, 1.2f);
+	}
+
+	private static void tickHookset(final ServerPlayer player, final Session session, final long tick, final boolean reeling) {
+		boolean pressed = reeling && !session.prevReeling;
+		if (pressed && tick <= session.hooksetDeadlineTick) {
+			double frac = session.hooksetWindowTicks > 0
+					? (double) (tick - session.hooksetStartTick) / (double) session.hooksetWindowTicks : 0.0D;
+			boolean perfect = frac >= 0.4D && frac <= 0.6D;
+			startFight(player, session, tick, perfect);
+			if (perfect) {
+				player.sendOverlayMessage(Component.translatable(
+					"message.fishing_life.fishing.perfect_hook").withStyle(ChatFormatting.GOLD));
+			}
+			return;
+		}
+		if (tick > session.hooksetDeadlineTick) {
+			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+		}
+	}
+
+	private static void startFight(final ServerPlayer player, final Session session, final long tick, final boolean perfect) {
+		RandomSource random = player.level().getRandom();
+		int tier = session.chosen != null ? session.chosen.tier() : 1;
+		double weightRatio = session.chosen != null && session.chosen.maxKg() > 0
+				? session.chosenWeightKg / session.chosen.maxKg() : 0.0D;
+		session.maxStamina = FishingMechanicsConfig.staminaMax(tier, weightRatio);
+		session.stamina = session.maxStamina;
+		session.distance01 = 0.85D;
+		session.tensionAbs = session.gear.maxLineTension() * (perfect ? 0.18D : 0.35D);
+		session.phase = Session.Phase.FIGHT;
+		session.fightTicks = 0L;
+		session.breakTicks = 0;
+		session.fishState = Session.FishState.CALM;
+		session.stateTicksLeft = 40L + random.nextInt(40);
+		session.bobberState = 0;
+		session.tension = (float) (session.tensionAbs / session.gear.maxLineTension() * 100.0D);
+	}
+
+	private static int fishStateMult(final Session session) {
+		return switch (session.fishState) {
+			case CALM -> 1;
+			case RUN -> 2;
+			case JUMP -> 3;
+		};
+	}
+
+	private static void nextFishState(final Session session, final RandomSource random) {
+		FishingMechanicsConfig.Settings cfg = FishingMechanicsConfig.settings();
+		int tier = session.chosen != null ? session.chosen.tier() : 1;
+		double weightRatio = session.chosen != null && session.chosen.maxKg() > 0
+				? session.chosenWeightKg / session.chosen.maxKg() : 0.0D;
+		if (session.fishState != Session.FishState.CALM) {
+			session.fishState = Session.FishState.CALM;
+			session.stateTicksLeft = 40L + random.nextInt(60);
+			return;
+		}
+		if (session.chosen != null && weightRatio > cfg.jumpWeightThreshold()
+				&& random.nextFloat() < cfg.jumpProb()) {
+			session.fishState = Session.FishState.JUMP;
+			session.stateTicksLeft = 15L + random.nextInt(16);
+			return;
+		}
+		if (random.nextFloat() < FishingMechanicsConfig.runProb(tier)) {
+			double durSec = cfg.runDurationMinSec() + random.nextDouble()
+					* Math.max(0.0D, cfg.runDurationMaxSec() - cfg.runDurationMinSec());
+			durSec *= 0.7D + weightRatio * 0.6D;
+			session.fishState = Session.FishState.RUN;
+			session.stateTicksLeft = Math.max(10L, Math.round(durSec * 20.0D));
+			return;
+		}
+		session.fishState = Session.FishState.CALM;
+		session.stateTicksLeft = 40L + random.nextInt(60);
+	}
+
+	private static void tickFight(final ServerPlayer player, final Session session, final long tick, final boolean reeling) {
+		FishingMechanicsConfig.Settings cfg = FishingMechanicsConfig.settings();
+		FishingMechanicsConfig.RodGear gear = session.gear;
+		RandomSource random = player.level().getRandom();
+		session.fightTicks++;
+		int tier = session.chosen != null ? session.chosen.tier() : 1;
+		double weightRatio = session.chosen != null && session.chosen.maxKg() > 0
+				? session.chosenWeightKg / session.chosen.maxKg() : 0.0D;
+		session.stateTicksLeft--;
+		if (session.stateTicksLeft <= 0) {
+			nextFishState(session, random);
+		}
+		double pullPerSec = (14.0D + tier * 5.0D) * (0.6D + weightRatio) * fishStateMult(session);
+		double maxTension = gear.maxLineTension();
+		if (reeling) {
+			double delta = (pullPerSec * 0.55D - session.drag01 * 55.0D * gear.dragStrength() * cfg.dragForce()) / 20.0D;
+			session.tensionAbs += delta;
+			double distDelta = 0.004D * gear.reelSpeed() * cfg.reelForce() * (1.0D - session.drag01 * 0.55D)
+					* (session.fishState == Session.FishState.RUN ? 0.35D : 1.0D);
+			if (session.stamina > 0) {
+				session.distance01 = Math.max(0.34D, session.distance01 - distDelta);
+			} else {
+				session.distance01 = Math.max(0.0D, session.distance01 - distDelta * 2.0D);
+			}
+			if (session.tensionAbs < cfg.tensionWarning() * maxTension) {
+				double drainTicks = 24.0D + tier * 3.0D;
+				session.stamina -= session.maxStamina / drainTicks / 20.0D;
+			}
+			if (session.fishState == Session.FishState.RUN) {
+				session.stamina -= session.maxStamina * 0.001D;
+			}
+		} else {
+			session.tensionAbs -= (session.drag01 * 35.0D * gear.dragStrength() * cfg.dragForce() + 8.0D) / 20.0D;
+			session.distance01 = Math.min(1.0D, session.distance01
+					+ (session.fishState == Session.FishState.RUN ? 0.006D : 0.002D) * (1.0D + weightRatio));
+		}
+		session.tensionAbs = Math.max(0.0D, Math.min(maxTension * 1.15D, session.tensionAbs));
+		session.tension = (float) (session.tensionAbs / maxTension * 100.0D);
+		if (session.tensionAbs >= maxTension) {
+			session.breakTicks++;
+		} else {
+			session.breakTicks = Math.max(0, session.breakTicks - 2);
+		}
+		if (session.breakTicks > Math.round(cfg.breakGraceSec() * 20.0D)) {
+			snapLine(player, session);
+			return;
+		}
+		if (session.tensionAbs > 0.9D * maxTension && random.nextFloat() < cfg.slipChanceHighTension()) {
+			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			return;
+		}
+		if (session.fightTicks > Math.round(FishingMechanicsConfig.fightTimeoutSec(tier) * 20.0D)) {
+			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			return;
+		}
+		if (session.distance01 >= 1.0D) {
+			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			return;
+		}
+		if (session.stamina <= 0.0D) {
+			session.stamina = 0.0D;
+			if (session.distance01 <= 0.30D) {
+				startLanding(player, session, tick);
+			}
+		}
+	}
+
+	private static void startLanding(final ServerPlayer player, final Session session, final long tick) {
+		FishingMechanicsConfig.Settings cfg = FishingMechanicsConfig.settings();
+		session.phase = Session.Phase.LANDING;
+		session.landingDeadlineTick = tick + Math.max(5L, Math.round(cfg.landingWindowSec() * 20.0D));
+		session.landingRetryUsed = false;
+		session.landingPressed = false;
+		player.sendOverlayMessage(Component.translatable(
+			"hud.fishing_life.fishing.landing", Component.literal("X")).withStyle(ChatFormatting.GOLD));
+	}
+
+	private static boolean hasLandingNet(final ServerPlayer player) {
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			if (player.getInventory().getItem(i).is(ModItems.LANDING_NET)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void tickLanding(final ServerPlayer player, final Session session, final long tick) {
+		FishingMechanicsConfig.Settings cfg = FishingMechanicsConfig.settings();
+		int tier = session.chosen != null ? session.chosen.tier() : 1;
+		if (tier >= cfg.landingNetTier() && !hasLandingNet(player)) {
+			player.sendOverlayMessage(Component.translatable(
+				"message.fishing_life.fishing.landing_net_required").withStyle(ChatFormatting.RED));
+			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped");
+			return;
+		}
+		if (session.landingPressed) {
+			session.landingPressed = false;
+			succeed(player, session);
+			return;
+		}
+		if (tick > session.landingDeadlineTick) {
+			session.landingPressed = false;
+			RandomSource random = player.level().getRandom();
+			if (!session.landingRetryUsed && random.nextFloat() >= cfg.landingEscapeChance()) {
+				session.landingRetryUsed = true;
+				session.landingDeadlineTick = tick + Math.max(5L, Math.round(cfg.landingWindowSec() * 20.0D));
+				return;
+			}
+			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped");
+		}
+	}
+
+	private static void escapeFish(final ServerPlayer player, final Session session, final String msgKey) {
+		endSession(player);
+		player.sendOverlayMessage(Component.translatable(msgKey).withStyle(ChatFormatting.GRAY));
+	}
+
 	private static void succeed(ServerPlayer player, Session session) {
 		splashAt(player, session.hook, 22, 0.45D);
 		// Lepas sesi dulu supaya retrieve tidak terintercept mixin.
@@ -570,16 +899,21 @@ public final class FishingMinigameManager {
 		if (session.difficulty == Difficulty.LEGENDARY) {
 			// Hadiah bos v0.4: ikan legendaris + trofi + 3 koin emas.
 			// Bonus cuaca/bioma dilewati — ini tangkapan ekstra sesi bos.
-			player.drop(new ItemStack(ModItems.LEGENDARY_FISH), false);
+			FishConfig.SpeciesDef legendaryDef = session.chosen != null && session.chosen.tier() == 6 ? session.chosen : FishConfig.pickTier(spotRandom, 6);
+			player.drop(new ItemStack(ModItems.rawItem(legendaryDef.id())), false);
 			player.drop(new ItemStack(ModItems.LEGENDARY_TROPHY), false);
 			player.drop(new ItemStack(ModItems.COIN_GOLD, 3), false);
 			pending.legendary = true;
 		} else {
+			// Tangkapan utama kustom: pool mengikuti level joran + tag lokasi spot.
+			FishConfig.SpeciesDef mainCatch = session.chosen != null ? session.chosen : FishConfig.pick(spotRandom, session.rodLevel, FishingSpot.locationTags(session.spotType));
+			player.drop(new ItemStack(ModItems.rawItem(mainCatch.id())), false);
 			weatherBonus(player, session.hook);
 			// Ikan khas bioma spot (v0.3): peluang mengikuti kualitas spot.
 			if (spotRandom.nextFloat() < FishingSpot.biomeChance(session.spotQuality)) {
-				int idx = FishingSpot.biomeFishIdx(session.spotType, spotRandom);
-				player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+				FishConfig.SpeciesDef extraCatch = FishConfig.pick(spotRandom, session.rodLevel,
+						FishingSpot.locationTags(session.spotType));
+				player.drop(new ItemStack(ModItems.rawItem(extraCatch.id())), false);
 			}
 			// Harta karun laut dalam v0.4: 25% di DEEP_SEA.
 			if (session.spotType == FishingSpot.Type.DEEP_SEA && spotRandom.nextFloat() < 0.25f) {
@@ -590,6 +924,11 @@ public final class FishingMinigameManager {
 						treasure.getHoverName()).withStyle(ChatFormatting.AQUA));
 			}
 		}
+		pending.chosenSpeciesId = session.chosen != null ? session.chosen.id() : null;
+		pending.baseLengthCm = session.chosenLengthCm;
+		pending.fightTicks = session.fightTicks;
+		pending.legendary = session.difficulty == Difficulty.LEGENDARY;
+		pending.rodLevel = session.rodLevel;
 		pending.sizeMult = FishingSpot.sizeMult(session.spotQuality);
 		pending.shinyBonus = FishingSpot.shinyBonus(session.spotQuality);
 		PENDING_CATCHES.put(player.getUUID(), pending);
@@ -634,8 +973,31 @@ public final class FishingMinigameManager {
 		if (server != null) {
 			tick = server.getTickCount();
 		}
-		ServerPlayNetworking.send(player, new FishingSyncPayload(session.progress, session.tension,
-				session.timingPos(tick), session.zoneMin(), session.zoneMax(), active));
+		int stateInt = switch (session.phase) {
+			case WAITING -> 0;
+			case HOOKSET -> 1;
+			case FIGHT -> 2;
+			case LANDING -> 3;
+		};
+		float stamina01 = session.maxStamina > 0 ? (float) Math.max(0.0D, Math.min(1.0D, session.stamina / session.maxStamina)) : 0.0f;
+		float timer01 = 0.0f;
+		if (session.phase == Session.Phase.HOOKSET && session.hooksetWindowTicks > 0) {
+			timer01 = (float) Math.max(0.0D, Math.min(1.0D, (double) (session.hooksetDeadlineTick - tick) / (double) session.hooksetWindowTicks));
+		} else if (session.phase == Session.Phase.LANDING) {
+			timer01 = (float) Math.max(0.0D, Math.min(1.0D, (double) (session.landingDeadlineTick - tick) / 30.0D));
+		} else if (session.phase == Session.Phase.FIGHT) {
+			timer01 = stamina01;
+		}
+		float tensionPct = session.gear != null ? (float) Math.max(0.0D, Math.min(100.0D, session.tensionAbs / session.gear.maxLineTension() * 100.0D)) : session.tension;
+		float progressCompat = switch (session.phase) {
+			case WAITING -> session.progress;
+			case HOOKSET -> 30.0f + timer01 * 20.0f;
+			case FIGHT -> (1.0f - stamina01) * 100.0f;
+			case LANDING -> 100.0f;
+		};
+		ServerPlayNetworking.send(player, new FishingSyncPayload(progressCompat, tensionPct,
+				session.timingPos(tick), session.zoneMin(), session.zoneMax(), active,
+				stateInt, stamina01, (float) session.distance01, (float) session.drag01, timer01, session.bobberState));
 	}
 
 	private static boolean holdsRod(ServerPlayer player, net.minecraft.world.item.Item rod) {
@@ -648,7 +1010,10 @@ public final class FishingMinigameManager {
 		RandomSource random = player.level().getRandom();
 		// Legendaris v0.4: roll terpisah duluan — GREAT 3% (laut dalam GREAT 5%),
 		// GOOD 1%, POOR tidak pernah. Menang = sesi bos.
-		if (spot != null) {
+		// Legendaris hanya untuk joran level 40 (Golden Dragon Upgraded).
+		int rodLevel = Math.max(CustomRodItem.rodLevelOf(player.getItemInHand(InteractionHand.MAIN_HAND)),
+				CustomRodItem.rodLevelOf(player.getItemInHand(InteractionHand.OFF_HAND)));
+		if (spot != null && rodLevel >= 40) {
 			float legendaryChance = switch (spot.quality()) {
 				case GREAT -> spot.type() == FishingSpot.Type.DEEP_SEA ? 0.05f : 0.03f;
 				case GOOD -> 0.01f;

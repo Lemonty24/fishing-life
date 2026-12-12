@@ -24,7 +24,11 @@
   "java": ">=25",
   "fabric-api": "*"
  },
- "mixins": [
-  "fishing_life.mixins.json"
- ]
+  "mixins": [
+    "fishing_life.mixins.json",
+    {
+      "config": "fishing_life.client.mixins.json",
+      "environment": "client"
+    }
+  ]
 }

@@ -49,8 +49,7 @@ public class AquariumBlock extends Block {
 	}
 
 	private static boolean isDisplayFish(final ItemStack stack) {
-		return ModItems.FISH_RAW.contains(stack.getItem())
-				|| stack.is(ModItems.LEGENDARY_FISH);
+		return ModItems.FISH_RAW.contains(stack.getItem());
 	}
 
 	@Override

@@ -3,7 +3,15 @@ package com.lemonty.fishinglife.client;
 import com.lemonty.fishinglife.mixin.FishingHookAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 // Status minigame memancing pemain lokal di sisi client, diperbarui dari
 // `FishingSyncPayload` (ditulis di client thread lewat execute di receiver).
@@ -16,13 +24,30 @@ public final class ClientFishing {
 	private static volatile float timingZoneMin;
 	private static volatile float timingZoneMax;
 	private static volatile float cameraBlend;
+	private static volatile int fishingState;
+	private static volatile float stamina01;
+	private static volatile float distance01 = 1.0f;
+	private static volatile float drag01 = 0.5f;
+	private static volatile float timer01;
+	private static volatile int bobberState;
+	private static volatile float accuracyCursor = 0.5f;
+	private static volatile boolean landingQueued;
 	// --- State animasi joran orang-pertama (orisinal, prosedural per tick) ---
 	private static volatile int animTime;
 	private static volatile int castTicks = -1;
 	private static volatile int biteTicks = -1;
 	private static volatile int catchTicks = -1;
+	private static volatile int failTicks = -1;
 	private static boolean prevHookPresent;
 	private static boolean prevBiting;
+	// --- Charged-cast & reel opsional (keybind, lihat FishingKeys) ---
+	private static volatile boolean charging;
+	private static volatile float chargePower;
+	private static volatile boolean reelingNow;
+	private static volatile boolean animationsEnabled = true;
+	// Tick animasi saat kail pemain lain pertama terlihat (untuk fase cast
+	// pemain remote di third-person; sinkronisasi sesi hanya untuk lokal).
+	private static final Map<UUID, Integer> remoteCastStart = new HashMap<>();
 
 	private ClientFishing() {
 	}
@@ -34,8 +59,11 @@ public final class ClientFishing {
 	public static void set(final float newProgress, final float newTension, final float newTiming,
 			final float newZoneMin, final float newZoneMax, final boolean newActive) {
 		// Sesi berakhir dengan progress tinggi = tangkapan berhasil -> picu animasi catch.
+		// Sesi berakhir dengan tension nyaris penuh = senar putus -> animasi fail.
 		if (active && !newActive && progress >= 80.0f) {
 			catchTicks = 0;
+		} else if (active && !newActive && tension >= 90.0f) {
+			failTicks = 0;
 		}
 		progress = Math.max(0.0f, Math.min(100.0f, newProgress));
 		tension = Math.max(0.0f, Math.min(100.0f, newTension));
@@ -46,6 +74,14 @@ public final class ClientFishing {
 	}
 
 	public static void reset() {
+		fishingState = 0;
+		stamina01 = 0.0f;
+		distance01 = 1.0f;
+		drag01 = 0.5f;
+		timer01 = 0.0f;
+		bobberState = 0;
+		accuracyCursor = 0.5f;
+		landingQueued = false;
 		active = false;
 		progress = 0.0f;
 		tension = 0.0f;
@@ -57,8 +93,126 @@ public final class ClientFishing {
 		castTicks = -1;
 		biteTicks = -1;
 		catchTicks = -1;
+		failTicks = -1;
 		prevHookPresent = false;
 		prevBiting = false;
+		charging = false;
+		chargePower = 0.0f;
+		reelingNow = false;
+		synchronized (remoteCastStart) {
+			remoteCastStart.clear();
+		}
+	}
+
+
+	public static void setSession(final float newProgress, final float newTension, final float newTiming,
+			final float newZoneMin, final float newZoneMax, final boolean newActive,
+			final int newState, final float newStamina01, final float newDistance01,
+			final float newDrag01, final float newTimer01, final int newBobberState) {
+		set(newProgress, newTension, newTiming, newZoneMin, newZoneMax, newActive);
+		fishingState = newState;
+		stamina01 = Math.max(0.0f, Math.min(1.0f, newStamina01));
+		distance01 = Math.max(0.0f, Math.min(1.0f, newDistance01));
+		timer01 = Math.max(0.0f, Math.min(1.0f, newTimer01));
+		bobberState = newBobberState;
+		if (newActive) {
+			drag01 = Math.max(0.0f, Math.min(1.0f, newDrag01));
+		}
+	}
+
+	public static int state() {
+		return fishingState;
+	}
+
+	public static float stamina01() {
+		return stamina01;
+	}
+
+	public static float distance01() {
+		return distance01;
+	}
+
+	public static float timer01() {
+		return timer01;
+	}
+
+	public static int bobberState() {
+		return bobberState;
+	}
+
+	public static float drag() {
+		return drag01;
+	}
+
+	public static void adjustDrag(final float delta) {
+		drag01 = Math.max(0.0f, Math.min(1.0f, drag01 + delta));
+	}
+
+	public static float accuracyCursor() {
+		return accuracyCursor;
+	}
+
+	public static void setAccuracyCursor(final float value) {
+		accuracyCursor = Math.max(0.0f, Math.min(1.0f, value));
+	}
+
+	public static void queueLandingPress() {
+		landingQueued = true;
+	}
+
+	public static boolean consumeLandingPress() {
+		boolean queued = landingQueued;
+		landingQueued = false;
+		return queued;
+	}
+
+	public static boolean animationsEnabled() {
+		return animationsEnabled;
+	}
+
+	public static boolean toggleAnimations() {
+		animationsEnabled = !animationsEnabled;
+		return animationsEnabled;
+	}
+
+	public static boolean charging() {
+		return charging;
+	}
+
+	public static float chargePower() {
+		return chargePower;
+	}
+
+	public static void setCharging(final float power) {
+		charging = true;
+		chargePower = Math.max(0.0f, Math.min(1.0f, power));
+	}
+
+	public static float clearCharging() {
+		float power = chargePower;
+		charging = false;
+		chargePower = 0.0f;
+		return power;
+	}
+
+	public static boolean reelingNow() {
+		return reelingNow;
+	}
+
+	public static void setReelingNow(final boolean value) {
+		reelingNow = value;
+	}
+
+	public static int failTicks() {
+		return failTicks;
+	}
+
+	// Umur kail pemain remote sejak pertama terlihat (-1 bila tak terlacak).
+	public static int remoteCastAge(final UUID uuid) {
+		synchronized (remoteCastStart) {
+			Integer start = remoteCastStart.get(uuid);
+			return start == null ? -1 : Math.max(0, animTime - start);
+		}
 	}
 
 	public static int animTime() {
@@ -89,8 +243,14 @@ public final class ClientFishing {
 		}
 		if (catchTicks >= 0) {
 			catchTicks++;
-			if (catchTicks > 20) {
+			if (catchTicks > 40) {
 				catchTicks = -1;
+			}
+		}
+		if (failTicks >= 0) {
+			failTicks++;
+			if (failTicks > 24) {
+				failTicks = -1;
 			}
 		}
 		final Minecraft minecraft = Minecraft.getInstance();
@@ -106,9 +266,51 @@ public final class ClientFishing {
 		final boolean biting = hookPresent && ((FishingHookAccessor) (Object) hook).fishinglife$isBiting();
 		if (biting && !prevBiting) {
 			biteTicks = 0;
+			if (animationsEnabled && hook != null && player != null) {
+				// Cipratan kecil di titik gigitan (umpan disambar), lokal saja.
+				splash(minecraft, hook.getX(), hook.getY() + 0.05, hook.getZ(), 7, false);
+				player.playSound(SoundEvents.FISHING_BOBBER_SPLASH, 0.55f, 1.35f);
+			}
+		}
+		if (catchTicks == 0 && animationsEnabled && player != null) {
+			double lookX = player.getLookAngle().x;
+			double lookZ = player.getLookAngle().z;
+			splash(minecraft, player.getX() + lookX * 1.8, player.getY() + 0.35,
+					player.getZ() + lookZ * 1.8, 16, true);
 		}
 		prevHookPresent = hookPresent;
 		prevBiting = biting;
+		// Lacak kail pemain lain untuk animasi third-person mereka di layar kita.
+		if (minecraft != null && minecraft.level != null) {
+			synchronized (remoteCastStart) {
+				for (Entity entity : minecraft.level.entitiesForRendering()) {
+					if (entity instanceof Player other && other != player) {
+						if (other.fishing != null) {
+							remoteCastStart.putIfAbsent(other.getUUID(), animTime);
+						} else {
+							remoteCastStart.remove(other.getUUID());
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static void splash(final Minecraft minecraft, final double x, final double y,
+			final double z, final int count, final boolean upward) {
+		if (minecraft.level == null) {
+			return;
+		}
+		java.util.Random random = new java.util.Random(animTime * 31L + count);
+		for (int i = 0; i < count; i++) {
+			minecraft.level.addParticle(ParticleTypes.SPLASH,
+					x + (random.nextDouble() - 0.5) * 0.35,
+					y + random.nextDouble() * 0.08,
+					z + (random.nextDouble() - 0.5) * 0.35,
+					(random.nextDouble() - 0.5) * 0.35,
+					upward ? 0.22 + random.nextDouble() * 0.28 : 0.04 + random.nextDouble() * 0.1,
+					(random.nextDouble() - 0.5) * 0.35);
+		}
 	}
 
 	public static boolean bitingNow() {

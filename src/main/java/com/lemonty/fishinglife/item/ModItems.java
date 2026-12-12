@@ -2,6 +2,7 @@ package com.lemonty.fishinglife.item;
 
 import com.lemonty.fishinglife.FishingLife;
 import com.lemonty.fishinglife.entity.ModEntities;
+import com.lemonty.fishinglife.fishing.FishConfig;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -15,7 +16,9 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SpawnEggItem;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // Item Fishing Life: 6 ikan mentah/matang, sampah plastik, koin, 4 joran
 // bertier, dan spawn egg Fisherman. Semua model/tekstur orisinal buatan
@@ -27,9 +30,20 @@ public final class ModItems {
 	public static Item COIN_DIAMOND;
 	public static Item COIN_EMERALD;
 
-	// Indeks array = urutan berat loot (sarden umum ... eel langka).
+	// Katalog ikan baru (23 spesies, tier 1-6). Urutan = urutan registry
+	// FishConfig.DEFAULTS dan indeks jurnal/quest. Data tier/berat/harga
+	// ada di FishConfig (hardcoded + config/fishing_life/fish.json).
+	public static final List<String> SPECIES_IDS = List.of(
+			"redfin_pickerel", "black_crappie", "largemouth_bass",
+			"walleye", "northern_snakehead", "lake_trout", "atlantic_salmon",
+			"african_tigerfish", "skipjack_tuna", "albacore_tuna", "barracuda",
+			"nile_perch", "blacktip_reef_shark", "dogtooth_tuna", "sturgeon", "giant_grouper",
+			"swordfish", "bluefin_tuna", "blue_marlin", "mola_mola",
+			"great_white_shark", "whale_shark", "blue_whale");
 	public static final List<Item> FISH_RAW = new ArrayList<>();
 	public static final List<Item> FISH_COOKED = new ArrayList<>();
+	public static final Map<String, Item> RAW_BY_ID = new LinkedHashMap<>();
+	public static final Map<String, Item> COOKED_BY_ID = new LinkedHashMap<>();
 	public static Item PLASTIC_SCRAP;
 
 	public static Item KINGS_BLUE_ROD;
@@ -50,11 +64,11 @@ public final class ModItems {
 	public static Item ROD_UPGRADE_KIT;
 	public static Item FISH_JOURNAL;
 
-	// Ikan legendaris bos (v0.4): hanya dari minigame bos di spot hebat,
-	// bukan bagian loot tabel biasa. Trofi menyertai setiap tangkapan.
-	public static Item LEGENDARY_FISH;
-	public static Item LEGENDARY_FISH_COOKED;
+	// Trofi tangkapan legendaris (tier 6): menyertai setiap tangkapan bos.
+	// Item ikan legendaris lama dihapus; tier 6 kini ikan sungguhan
+	// (great_white_shark, whale_shark, blue_whale).
 	public static Item LEGENDARY_TROPHY;
+	public static Item LANDING_NET;
 
 	public static Item FISHERMAN_SPAWN_EGG;
 
@@ -68,10 +82,10 @@ public final class ModItems {
 
 	// Varian untuk joran kustom: luckBonus = bonus luck kail permanen,
 	// lureReduction = pengurang tick tunggu gigitan (dibatasi min 20 tick).
-	private static CustomRodItem registerRod(String path, Item.Properties props, int luckBonus, int lureReduction) {
+	private static CustomRodItem registerRod(String path, Item.Properties props, int luckBonus, int lureReduction, int rodLevel) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
 		return Registry.register(BuiltInRegistries.ITEM, key,
-				new CustomRodItem(props.setId(key), luckBonus, lureReduction));
+				new CustomRodItem(props.setId(key), luckBonus, lureReduction, rodLevel));
 	}
 
 	private static FishJournalItem registerJournal(String path, Item.Properties props) {
@@ -92,65 +106,67 @@ public final class ModItems {
 		COIN_DIAMOND = register("coin_diamond", new Item.Properties().stacksTo(64));
 		COIN_EMERALD = register("coin_emerald", new Item.Properties().stacksTo(64));
 
-		// 0..5 ikan umum; 6..9 ikan khas bioma v0.3 (trout sungai, clownfish
-		// laut hangat, mudfish rawa, icefish perairan beku).
-		String[] fishNames = {"sardine", "bass", "catfish", "snapper", "tuna", "eel",
-				"trout", "clownfish", "mudfish", "icefish"};
-		int[] rawNut = {1, 2, 2, 2, 3, 2, 2, 1, 2, 2};
-		float[] rawSat = {0.1f, 0.3f, 0.3f, 0.3f, 0.4f, 0.3f, 0.3f, 0.2f, 0.3f, 0.3f};
-		int[] cookedNut = {4, 6, 6, 6, 8, 7, 6, 4, 6, 6};
-		float[] cookedSat = {0.35f, 0.5f, 0.5f, 0.5f, 0.7f, 0.6f, 0.5f, 0.4f, 0.5f, 0.5f};
-		for (int i = 0; i < fishNames.length; i++) {
-			final int idx = i;
-			FISH_RAW.add(register("raw_" + fishNames[i], new Item.Properties()
-					.stacksTo(64)
+		// Ikan katalog baru: nilai makanan per tier (mentah T1..T6,
+		// matang lebih tinggi). Tier dari FishConfig (config dapat mengubah
+		// tier, makanan mengikuti nilai efektif saat registrasi).
+		int[] rawNutByTier = {1, 2, 2, 3, 3, 4};
+		float[] rawSatByTier = {0.3f, 0.3f, 0.3f, 0.4f, 0.4f, 0.5f};
+		int[] cookedNutByTier = {4, 6, 6, 8, 8, 10};
+		float[] cookedSatByTier = {0.5f, 0.5f, 0.5f, 0.6f, 0.6f, 0.9f};
+		for (int i = 0; i < SPECIES_IDS.size(); i++) {
+			String id = SPECIES_IDS.get(i);
+			FishConfig.SpeciesDef def = FishConfig.byId(id);
+			int tier = def != null ? def.tier() : FishConfig.DEFAULTS.get(i).tier();
+			int t = Math.max(0, Math.min(5, tier - 1));
+			Rarity rarity = tier >= 6 ? Rarity.EPIC : tier >= 4 ? Rarity.RARE : Rarity.COMMON;
+			int stack = tier >= 6 ? 16 : 64;
+			Item raw = register("raw_" + id, new Item.Properties()
+					.stacksTo(stack)
+					.rarity(rarity)
 					.food(new FoodProperties.Builder()
-							.nutrition(rawNut[idx])
-							.saturationModifier(rawSat[idx])
-							.build())));
-			FISH_COOKED.add(register("cooked_" + fishNames[i], new Item.Properties()
-					.stacksTo(64)
+							.nutrition(rawNutByTier[t])
+							.saturationModifier(rawSatByTier[t])
+							.build()));
+			Item cooked = register("cooked_" + id, new Item.Properties()
+					.stacksTo(stack)
+					.rarity(rarity)
 					.food(new FoodProperties.Builder()
-							.nutrition(cookedNut[idx])
-							.saturationModifier(cookedSat[idx])
-							.build())));
+							.nutrition(cookedNutByTier[t])
+							.saturationModifier(cookedSatByTier[t])
+							.build()));
+			FISH_RAW.add(raw);
+			FISH_COOKED.add(cooked);
+			RAW_BY_ID.put(id, raw);
+			COOKED_BY_ID.put(id, cooked);
 		}
 		PLASTIC_SCRAP = register("plastic_scrap", new Item.Properties().stacksTo(64));
 
-		LEGENDARY_FISH = register("raw_legendary_fish", new Item.Properties()
-				.stacksTo(16)
-				.rarity(Rarity.EPIC)
-				.food(new FoodProperties.Builder()
-						.nutrition(4)
-						.saturationModifier(0.5f)
-						.build()));
-		LEGENDARY_FISH_COOKED = register("cooked_legendary_fish", new Item.Properties()
-				.stacksTo(16)
-				.rarity(Rarity.EPIC)
-				.food(new FoodProperties.Builder()
-						.nutrition(10)
-						.saturationModifier(0.9f)
-						.build()));
 		LEGENDARY_TROPHY = register("legendary_trophy", new Item.Properties()
 				.stacksTo(16)
 				.rarity(Rarity.EPIC));
+		LANDING_NET = register("landing_net", new Item.Properties().stacksTo(8));
 
+		// Level joran (tier ikan yang boleh muncul): regular 5 (T2),
+		// regular upgraded 10 (T3), kings blue 14, kings upgraded 18 (T4),
+		// blue dragon 22, blue upgraded 28 (T5), golden 34,
+		// golden upgraded 40 (T6). Joran vanilla = 1 (helper tarafnya di
+		// CustomRodItem.rodLevelOf).
 		KINGS_BLUE_ROD = registerRod("kings_blue_rod", new Item.Properties()
-				.durability(512).rarity(Rarity.EPIC), 2, 40);
+				.durability(512).rarity(Rarity.EPIC), 2, 40, 14);
 		REGULAR_ROD = registerRod("regular_rod", new Item.Properties()
-				.durability(256).rarity(Rarity.RARE), 1, 20);
+				.durability(256).rarity(Rarity.RARE), 1, 20, 5);
 		BLUE_DRAGON_ROD = registerRod("blue_dragon_rod", new Item.Properties()
-				.durability(768).rarity(Rarity.EPIC), 2, 50);
+				.durability(768).rarity(Rarity.EPIC), 2, 50, 22);
 		GOLDEN_DRAGON_ROD = registerRod("golden_dragon_rod", new Item.Properties()
-				.durability(1024).rarity(Rarity.EPIC), 3, 60);
+				.durability(1024).rarity(Rarity.EPIC), 3, 60, 34);
 		REGULAR_ROD_UPGRADED = registerRod("regular_rod_upgraded", new Item.Properties()
-				.durability(384).rarity(Rarity.RARE), 2, 40);
+				.durability(384).rarity(Rarity.RARE), 2, 40, 10);
 		KINGS_BLUE_ROD_UPGRADED = registerRod("kings_blue_rod_upgraded", new Item.Properties()
-				.durability(768).rarity(Rarity.EPIC), 3, 60);
+				.durability(768).rarity(Rarity.EPIC), 3, 60, 18);
 		BLUE_DRAGON_ROD_UPGRADED = registerRod("blue_dragon_rod_upgraded", new Item.Properties()
-				.durability(1152).rarity(Rarity.EPIC), 3, 75);
+				.durability(1152).rarity(Rarity.EPIC), 3, 75, 28);
 		GOLDEN_DRAGON_ROD_UPGRADED = registerRod("golden_dragon_rod_upgraded", new Item.Properties()
-				.durability(1536).rarity(Rarity.EPIC), 4, 90);
+				.durability(1536).rarity(Rarity.EPIC), 4, 90, 40);
 
 		WORM_BAIT = register("worm_bait", new Item.Properties().stacksTo(64));
 		SHRIMP_BAIT = register("shrimp_bait", new Item.Properties().stacksTo(64));
@@ -191,13 +207,36 @@ public final class ModItems {
 						out.accept(GOLDEN_BAIT);
 						out.accept(ROD_UPGRADE_KIT);
 						out.accept(FISH_JOURNAL);
-						out.accept(LEGENDARY_FISH);
-						out.accept(LEGENDARY_FISH_COOKED);
 						out.accept(LEGENDARY_TROPHY);
+				out.accept(LANDING_NET);
 						out.accept(FISHERMAN_SPAWN_EGG);
 						out.accept(com.lemonty.fishinglife.block.ModBlocks.RECYCLE_BLOCK_ITEM);
 						out.accept(com.lemonty.fishinglife.block.ModBlocks.AQUARIUM_ITEM);
 					})
 					.build());
+	}
+
+	// --- Helper spesies ---
+	public static Item rawItem(final String speciesId) {
+		return RAW_BY_ID.get(speciesId);
+	}
+
+	public static Item cookedItem(final String speciesId) {
+		return COOKED_BY_ID.get(speciesId);
+	}
+
+	public static int indexOfSpecies(final String speciesId) {
+		return SPECIES_IDS.indexOf(speciesId);
+	}
+
+	// Species id dari item mentah; null bila item bukan ikan mentah kustom
+	// (termasuk id/item lama tak dikenal — pemanggil wajib skip + log).
+	public static String speciesIdOf(final Item item) {
+		for (Map.Entry<String, Item> e : RAW_BY_ID.entrySet()) {
+			if (e.getValue() == item) {
+				return e.getKey();
+			}
+		}
+		return null;
 	}
 }

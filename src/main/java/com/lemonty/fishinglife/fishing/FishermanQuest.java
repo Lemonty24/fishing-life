@@ -14,52 +14,72 @@ import java.util.UUID;
 
 // Quest Fisherman: klik kanan (sneak) pada Fisherman untuk minta/menyetor
 // quest. Quest = tangkap N ikan jenis tertentu (dihitung dari jurnal
-// FishingCollectionState); hadiah koin sesuai kelangkaan ikan.
+// FishingCollectionState, indeks registry baru 0-22); hadiah koin sesuai
+// tier ikan. Pemilihan spesies tertimbang spawn_weight (FishConfig),
+// kebutuhan & hadiah mengikuti tier.
 public final class FishermanQuest {
-	public static final String[] FISH_NAMES = {"sardine", "bass", "catfish", "snapper", "tuna", "eel"};
-	// Kebutuhan tangkapan per indeks ikan (sarden mudah, sidat sulit).
-	private static final int[] NEEDED = {8, 6, 5, 4, 3, 2};
-	// Bobot acak pemilihan quest (ikan umum lebih sering muncul).
-	private static final int[] WEIGHTS = {30, 22, 18, 12, 10, 8};
-	// Hadiah: jenis koin per indeks + jumlahnya.
-	private static final int[] REWARD_COUNT = {2, 3, 1, 2, 3, 1};
+	// Kebutuhan tangkapan per tier 1..6 (tier tinggi lebih sedikit karena
+	// ikan sulit ditemukan): indeks array = tier-1.
+	private static final int[] NEEDED_BY_TIER = {8, 6, 4, 3, 2, 1};
+	// Jumlah koin hadiah per tier (indeks = tier-1).
+	private static final int[] REWARD_COUNT_BY_TIER = {2, 3, 2, 3, 3, 3};
 
 	private FishermanQuest() {
 	}
 
 	public static Component fishName(final int fishIdx) {
-		return Component.translatable("item.fishing_life.raw_" + FISH_NAMES[fishIdx]);
+		String id = FishConfig.idAt(fishIdx);
+		return Component.translatable("item.fishing_life.raw_" + (id == null ? "redfin_pickerel" : id));
+	}
+
+	private static int tierOf(final int fishIdx) {
+		FishConfig.SpeciesDef def = FishConfig.byId(FishConfig.idAt(fishIdx));
+		return def == null ? 1 : def.tier();
+	}
+
+	private static int neededFor(final int fishIdx) {
+		return NEEDED_BY_TIER[Math.max(0, Math.min(NEEDED_BY_TIER.length - 1, tierOf(fishIdx) - 1))];
+	}
+
+	private static int rewardCountFor(final int fishIdx) {
+		return REWARD_COUNT_BY_TIER[Math.max(0, Math.min(REWARD_COUNT_BY_TIER.length - 1, tierOf(fishIdx) - 1))];
 	}
 
 	public static Item rewardCoin(final int fishIdx) {
-		return switch (fishIdx) {
-			case 0, 1 -> ModItems.COIN_SILVER;
-			case 2, 3, 4 -> ModItems.COIN_GOLD;
-			default -> ModItems.COIN_DIAMOND;
+		return switch (tierOf(fishIdx)) {
+			case 1, 2 -> ModItems.COIN_SILVER;
+			case 3, 4 -> ModItems.COIN_GOLD;
+			case 5 -> ModItems.COIN_DIAMOND;
+			default -> ModItems.COIN_EMERALD;
 		};
 	}
 
 	public static Component coinName(final int fishIdx) {
-		return Component.translatable("item.fishing_life." + switch (fishIdx) {
-			case 0, 1 -> "coin_silver";
-			case 2, 3, 4 -> "coin_gold";
-			default -> "coin_diamond";
+		return Component.translatable("item.fishing_life." + switch (tierOf(fishIdx)) {
+			case 1, 2 -> "coin_silver";
+			case 3, 4 -> "coin_gold";
+			case 5 -> "coin_diamond";
+			default -> "coin_emerald";
 		});
 	}
 
+	// Pilih indeks spesies tertimbang spawn_weight dari FishConfig.
 	private static int rollFishIdx(final java.util.Random random) {
-		int total = 0;
-		for (int w : WEIGHTS) {
-			total += w;
+		double total = 0.0;
+		for (FishConfig.SpeciesDef def : FishConfig.all()) {
+			total += Math.max(0.0, def.spawnWeight());
 		}
-		int roll = random.nextInt(total);
-		for (int i = 0; i < WEIGHTS.length; i++) {
-			roll -= WEIGHTS[i];
+		if (!(total > 0)) {
+			return 0;
+		}
+		double roll = random.nextDouble() * total;
+		for (int i = 0; i < FishConfig.all().size(); i++) {
+			roll -= Math.max(0.0, FishConfig.all().get(i).spawnWeight());
 			if (roll < 0) {
 				return i;
 			}
 		}
-		return 0;
+		return FishConfig.all().size() - 1;
 	}
 
 	public static void interact(final ServerPlayer player) {
@@ -71,10 +91,12 @@ public final class FishermanQuest {
 		int fishIdx = state.questFishIdx(uuid);
 		if (fishIdx < 0) {
 			fishIdx = rollFishIdx(new java.util.Random(serverLevel.getRandom().nextLong()));
-			state.assignQuest(uuid, fishIdx, NEEDED[fishIdx], fishIdx, REWARD_COUNT[fishIdx]);
+			int needed = neededFor(fishIdx);
+			int rewardCount = rewardCountFor(fishIdx);
+			state.assignQuest(uuid, fishIdx, needed, fishIdx, rewardCount);
 			player.sendSystemMessage(Component.translatable("message.fishing_life.quest.new",
-					fishName(fishIdx), NEEDED[fishIdx],
-					REWARD_COUNT[fishIdx], coinName(fishIdx)).withStyle(ChatFormatting.YELLOW));
+					fishName(fishIdx), needed,
+					rewardCount, coinName(fishIdx)).withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		int progress = state.questProgress(uuid);

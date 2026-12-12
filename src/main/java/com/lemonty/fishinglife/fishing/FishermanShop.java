@@ -30,31 +30,54 @@ public final class FishermanShop {
 		return buy(coin, coinCount, new ItemStack(result, resultCount));
 	}
 
+	// TODO balancing: denominasi koin dari base_price memakai skala
+	// copper=1, silver=10, gold=100, diamond=1000, emerald=10000 dan
+	// mengambil denominasi terbesar yang masih <= harga (jumlah 1-64).
+	// Perlu diuji ulang di game — ikan tier tinggi bisa jadi terlalu
+	// murah/mahal dibanding ekonomi koin saat ini.
+	private static MerchantOffer sellByPrice(final Item from, final int price) {
+		final Item coin;
+		final int value;
+		if (price >= 10000) {
+			coin = ModItems.COIN_EMERALD;
+			value = 10000;
+		} else if (price >= 1000) {
+			coin = ModItems.COIN_DIAMOND;
+			value = 1000;
+		} else if (price >= 100) {
+			coin = ModItems.COIN_GOLD;
+			value = 100;
+		} else if (price >= 10) {
+			coin = ModItems.COIN_SILVER;
+			value = 10;
+		} else {
+			coin = ModItems.COIN_COPPER;
+			value = 1;
+		}
+		int count = Math.max(1, Math.min(64, price / Math.max(1, value)));
+		return sell(from, 1, coin, count);
+	}
+
 	public static MerchantOffers buildOffers() {
 		final MerchantOffers offers = new MerchantOffers();
-		// Jual ikan mentah (indeks = ModItems.FISH_RAW: sardine,bass,catfish,snapper,tuna,eel)
-		offers.add(sell(ModItems.FISH_RAW.get(0), 8, ModItems.COIN_COPPER, 2));
-		offers.add(sell(ModItems.FISH_RAW.get(1), 8, ModItems.COIN_SILVER, 1));
-		offers.add(sell(ModItems.FISH_RAW.get(2), 8, ModItems.COIN_SILVER, 1));
-		offers.add(sell(ModItems.FISH_RAW.get(3), 6, ModItems.COIN_SILVER, 1));
-		offers.add(sell(ModItems.FISH_RAW.get(4), 4, ModItems.COIN_SILVER, 2));
-		offers.add(sell(ModItems.FISH_RAW.get(5), 4, ModItems.COIN_GOLD, 1));
-		// Ikan khas bioma v0.3 (6 trout, 7 clownfish, 8 mudfish, 9 icefish)
-		offers.add(sell(ModItems.FISH_RAW.get(6), 8, ModItems.COIN_SILVER, 1));
-		offers.add(sell(ModItems.FISH_RAW.get(7), 6, ModItems.COIN_SILVER, 1));
-		offers.add(sell(ModItems.FISH_RAW.get(8), 8, ModItems.COIN_COPPER, 2));
-		offers.add(sell(ModItems.FISH_RAW.get(9), 6, ModItems.COIN_SILVER, 2));
-		// Jual ikan matang
-		offers.add(sell(ModItems.FISH_COOKED.get(0), 4, ModItems.COIN_COPPER, 2));
-		offers.add(sell(ModItems.FISH_COOKED.get(4), 4, ModItems.COIN_GOLD, 1));
+		// Jual ikan mentah semua spesies baru (1 ekor -> koin sesuai base_price).
+		for (FishConfig.SpeciesDef def : FishConfig.all()) {
+			offers.add(sellByPrice(ModItems.rawItem(def.id()), def.basePrice()));
+		}
+		// Jual ikan matang untuk tier >= 4 (harga sama dengan mentahnya).
+		for (FishConfig.SpeciesDef def : FishConfig.all()) {
+			if (def.tier() >= 4) {
+				offers.add(sellByPrice(ModItems.cookedItem(def.id()), def.basePrice()));
+			}
+		}
 		// Jual sampah plastik (didaur ulang Fisherman; blok Recycle memberi copper juga)
 		offers.add(sell(ModItems.PLASTIC_SCRAP, 16, ModItems.COIN_COPPER, 3));
 		offers.add(sell(Items.STRING, 8, ModItems.COIN_COPPER, 1));
 		// Beli perlengkapan & makanan
 		offers.add(buy(ModItems.COIN_COPPER, 8, Items.FISHING_ROD, 1));
 		offers.add(buy(ModItems.COIN_COPPER, 4, Items.BREAD, 1));
-		offers.add(buy(ModItems.COIN_SILVER, 6, ModItems.FISH_RAW.get(4), 4));
-		offers.add(buy(ModItems.COIN_SILVER, 12, ModItems.FISH_COOKED.get(4), 4));
+		offers.add(buy(ModItems.COIN_SILVER, 6, ModItems.rawItem("largemouth_bass"), 4));
+		offers.add(buy(ModItems.COIN_SILVER, 12, ModItems.cookedItem("largemouth_bass"), 4));
 		offers.add(buy(ModItems.COIN_SILVER, 16, Items.COOKED_BEEF, 2));
 		offers.add(buy(ModItems.COIN_SILVER, 8, ModItems.REGULAR_ROD, 1));
 		offers.add(buy(ModItems.COIN_GOLD, 16, ModItems.KINGS_BLUE_ROD, 1));

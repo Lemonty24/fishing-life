@@ -2,9 +2,10 @@ package com.lemonty.fishinglife.fishing;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+
+import java.util.Set;
 
 // Spot memancing v0.3: tipe spot dari bioma posisi kail + skor kualitas
 // (kedalaman air, luas perairan, tanaman air/karang, langit terbuka, hujan).
@@ -162,20 +163,34 @@ public final class FishingSpot {
 		return false;
 	}
 
-	// Indeks ikan khas bioma (indeks ModItems.FISH_RAW):
-	// 0 sardine, 1 bass, 2 catfish, 3 snapper, 4 tuna, 5 eel,
-	// 6 trout, 7 clownfish, 8 mudfish, 9 icefish.
-	public static int biomeFishIdx(final Type type, final RandomSource random) {
-		float roll = random.nextFloat();
+	// Tag lokasi spesies (FishConfig.location) yang bisa muncul di tipe spot ini:
+	// danau/kolam -> tier 1-2, sungai besar/pantai -> tier 3, laut dangkal -> tier 4,
+	// laut dalam -> tier 5, samudra terbuka -> tier 6. Pemilihan spesies aktual
+	// (termasuk syarat level joran) dilakukan FishConfig.pick di manager.
+	public static Set<String> locationTags(final Type type) {
 		return switch (type) {
-			case RIVER -> roll < 0.60f ? 6 : 1;
-			case OCEAN -> roll < 0.45f ? 4 : roll < 0.70f ? 3 : 0;
-			case WARM_SEA -> roll < 0.55f ? 7 : roll < 0.80f ? 3 : 0;
-			case SWAMP -> roll < 0.50f ? 8 : roll < 0.80f ? 2 : 5;
-			case FROZEN -> roll < 0.55f ? 9 : 0;
-			case DEEP_SEA -> roll < 0.50f ? 4 : roll < 0.80f ? 3 : 5;
-			case LAKE -> roll < 0.50f ? 1 : 0;
+			case LAKE, FROZEN -> Set.of(FishConfig.LOC_POND, FishConfig.LOC_LAKE_RIVER);
+			case RIVER -> Set.of(FishConfig.LOC_LAKE_RIVER, FishConfig.LOC_BIG_RIVER_COAST);
+			case SWAMP -> Set.of(FishConfig.LOC_POND);
+			case OCEAN, WARM_SEA -> Set.of(FishConfig.LOC_BIG_RIVER_COAST, FishConfig.LOC_SHALLOW_SEA);
+			case DEEP_SEA -> Set.of(FishConfig.LOC_DEEP_SEA, FishConfig.LOC_OPEN_OCEAN);
 		};
+	}
+
+	// Aktivitas ikan 0..1 di spot ini (Chunk B rework): skor spot dasar,
+	// puncak fajar/senja (sekitar tick 1000 & 12000), hujan, dan tier umpan.
+	public static float activity(final Spot spot, final ServerLevel level, final BlockPos hookPos,
+			final int baitTier) {
+		float a = 0.25f + spot.score() / 120.0f;
+		long tod = level.getOverworldClockTime() % 24000L;
+		if (Math.abs(tod - 1000L) < 1500L || Math.abs(tod - 12000L) < 1500L) {
+			a *= 1.3f;
+		}
+		if (level.isRainingAt(hookPos)) {
+			a *= 1.25f;
+		}
+		a += baitTier * 0.05f;
+		return Math.max(0.05f, Math.min(1.0f, a));
 	}
 
 	// Peluang ikan bioma ekstra per tier kualitas.

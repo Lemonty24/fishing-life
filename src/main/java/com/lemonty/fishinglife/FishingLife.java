@@ -2,6 +2,8 @@ package com.lemonty.fishinglife;
 
 import com.lemonty.fishinglife.block.ModBlocks;
 import com.lemonty.fishinglife.entity.ModEntities;
+import com.lemonty.fishinglife.fishing.FishConfig;
+import com.lemonty.fishinglife.fishing.FishingMechanicsConfig;
 import com.lemonty.fishinglife.fishing.FishermanManager;
 import com.lemonty.fishinglife.fishing.FishingMinigameManager;
 import com.lemonty.fishinglife.fishing.FishingTournamentManager;
@@ -24,6 +26,10 @@ public class FishingLife implements ModInitializer {
 		// ModBlocks sebelum ModItems (tab kreatif memakai item blok recycle).
 		ModEntities.register();
 		ModBlocks.register();
+		// Data ikan (tier/berat/harga/spawn/lokasi) dari config JSON bila
+		// ada, sebelum item ikan didaftarkan memakai data efektifnya.
+		FishConfig.load();
+		FishingMechanicsConfig.load();
 		ModItems.register();
 		FishingMinigameManager.register();
 		FishingTournamentManager.register();

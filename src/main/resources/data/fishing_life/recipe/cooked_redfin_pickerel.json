@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "experience": 0.35,
+ "cookingtime": 200,
+ "group": "cooked_fish",
+ "ingredient": "fishing_life:raw_redfin_pickerel",
+ "result": {
+  "id": "fishing_life:cooked_redfin_pickerel",
+  "count": 1
+ }
+}

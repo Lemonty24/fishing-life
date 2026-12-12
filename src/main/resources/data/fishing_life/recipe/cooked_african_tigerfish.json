@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "experience": 0.35,
+ "cookingtime": 200,
+ "group": "cooked_fish",
+ "ingredient": "fishing_life:raw_african_tigerfish",
+ "result": {
+  "id": "fishing_life:cooked_african_tigerfish",
+  "count": 1
+ }
+}

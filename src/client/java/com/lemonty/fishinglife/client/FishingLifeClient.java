@@ -16,21 +16,28 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 public class FishingLifeClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		FishingKeys.register();
 		EntityRenderers.register(ModEntities.FISHERMAN, FishermanRenderer::new);
 		ClientPlayNetworking.registerGlobalReceiver(FishingSyncPayload.TYPE,
 			(payload, context) -> context.client().execute(() ->
-				ClientFishing.set(payload.progress(), payload.tension(), payload.timing(),
-						payload.timingZoneMin(), payload.timingZoneMax(), payload.active())));
+				ClientFishing.setSession(payload.progress(), payload.tension(), payload.timing(),
+						payload.timingZoneMin(), payload.timingZoneMax(), payload.active(),
+						payload.state(), payload.stamina01(), payload.distance01(),
+						payload.drag01(), payload.timer01(), payload.bobberState())));
 		ClientPlayNetworking.registerGlobalReceiver(FishingJournalPayload.TYPE,
 			(payload, context) -> context.client().execute(() ->
 				context.client().setScreenAndShow(new FishJournalScreen(payload))));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			FishingKeys.tick(client);
 			ClientFishing.tickCameraBlend();
 			ClientFishing.tickFishingAnimation();
+			// Reel: klik kanan vanilla ATAU keybind reel alternatif (opsional).
+			boolean reeling = client.options != null && client.options.keyUse.isDown()
+					|| FishingKeys.reelAltDown();
+			ClientFishing.setReelingNow(ClientFishing.active() && reeling);
 			if (ClientFishing.active() && client.player != null
 					&& ClientPlayNetworking.canSend(FishingReelPayload.TYPE)) {
-				ClientPlayNetworking.send(new FishingReelPayload(
-					client.options != null && client.options.keyUse.isDown()));
+				ClientPlayNetworking.send(new FishingReelPayload(reeling, ClientFishing.drag(), ClientFishing.consumeLandingPress()));
 			}
 		});
 		HudElementRegistry.attachElementBefore(VanillaHudElements.FOOD_BAR,

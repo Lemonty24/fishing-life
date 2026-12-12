@@ -5,27 +5,40 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-// Dikirim server ke client: status minigame memancing (catchProgress &
-// lineTension 0–100, posisi marker timing bar 0–100, zona sempurna
-// timingZoneMin–timingZoneMax 0–100). active=false saat sesi berakhir.
-public record FishingSyncPayload(float progress, float tension, float timing,
-		float timingZoneMin, float timingZoneMax, boolean active) implements CustomPacketPayload {
-	public static final CustomPacketPayload.Type<FishingSyncPayload> TYPE =
-		new CustomPacketPayload.Type<>(FishingLife.id("fishing_sync"));
+// Server -> client untuk HUD minigame. Field lama (progress..active) tetap di
+// depan demi kompatibilitas; field baru untuk fase Fishing Planet di belakang:
+// state (0 waiting,1 hookset,2 fight,3 landing), stamina/distance/drag/timer 0..1,
+// bobberState (0 idle,1 nibble,2 bite).
+public record FishingSyncPayload(float progress, float tension, float timing, float timingZoneMin,
+		float timingZoneMax, boolean active, int state, float stamina01, float distance01, float drag01,
+		float timer01, int bobberState) implements CustomPacketPayload {
+	public static final Type<FishingSyncPayload> TYPE = new Type<>(FishingLife.id("fishing_sync"));
 	public static final StreamCodec<FriendlyByteBuf, FishingSyncPayload> CODEC = StreamCodec.of(
-		(buf, payload) -> {
-			buf.writeFloat(payload.progress());
-			buf.writeFloat(payload.tension());
-			buf.writeFloat(payload.timing());
-			buf.writeFloat(payload.timingZoneMin());
-			buf.writeFloat(payload.timingZoneMax());
-			buf.writeBoolean(payload.active());
-		},
-		buf -> new FishingSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(),
-				buf.readFloat(), buf.readFloat(), buf.readBoolean()));
+			(buf, payload) -> {
+				buf.writeFloat(payload.progress());
+				buf.writeFloat(payload.tension());
+				buf.writeFloat(payload.timing());
+				buf.writeFloat(payload.timingZoneMin());
+				buf.writeFloat(payload.timingZoneMax());
+				buf.writeBoolean(payload.active());
+				buf.writeInt(payload.state());
+				buf.writeFloat(payload.stamina01());
+				buf.writeFloat(payload.distance01());
+				buf.writeFloat(payload.drag01());
+				buf.writeFloat(payload.timer01());
+				buf.writeInt(payload.bobberState());
+			},
+			buf -> new FishingSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+					buf.readFloat(), buf.readBoolean(), buf.readInt(), buf.readFloat(), buf.readFloat(),
+					buf.readFloat(), buf.readFloat(), buf.readInt()));
+
+	public FishingSyncPayload(final float progress, final float tension, final float timing,
+			final float timingZoneMin, final float timingZoneMax, final boolean active) {
+		this(progress, tension, timing, timingZoneMin, timingZoneMax, active, 0, 0.0f, 1.0f, 0.5f, 0.0f, 0);
+	}
 
 	@Override
-	public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
 	}
 }

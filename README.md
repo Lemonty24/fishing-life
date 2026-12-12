@@ -8,6 +8,78 @@ suara, atau nama dari mod/addon pihak ketiga mana pun.
 Ikon mod ini adalah nelayan pixel-art orisinal yang sedang memegang ikan
 beserta jorannya.
 
+## Rilisan v0.7 — 23 spesies ikan baru & mekanik Fishing Planet
+
+- **Katalog ikan diganti total**: 36 spesies lama + legendaris umum diganti
+  23 spesies bertingkat T1 (Pemula, kolam) sampai T6 (Legendaris, samudra
+  terbuka), masing-masing dengan berat default, rentang kg, harga dasar,
+  bobot spawn, lokasi, dan level joran minimum. Data bisa diubah di
+  `config/fishing_life/fish.json` (dibuat otomatis saat pertama jalan).
+- **Berat mengikuti ukuran ikan**: panjang ikan di-roll dari rentang
+  ukuran spesies, lalu berat dihitung dari panjang itu (`w = (L/k)^3`),
+  sehingga catatan terberat di jurnal selalu ikan yang benar-benar
+  terbesar. Model 3D-nya pun diskalakan mengikuti panjang tipikal
+  (pickerel mungil sampai paus biru raksasa); sumber Blockbench-nya ada
+  di folder `blockbench/`.
+- **Alur memancing baru**: tahan untuk mengisi meter lemparan (naik-turun)
+  + kursor akurasi (klik kanan membatalkan), menunggu dengan aktivitas
+  spot (bioma, kedalaman, fajar/senja, hujan, umpan) dan gigitan kecil
+  (nibble) sebelum gigitan asli, jendela hook-set 0,6–0,25 detik per tier,
+  lalu pertarungan dengan tension vs kekuatan senar joran, stamina ikan,
+  jarak, drag (mouse wheel saat bertarung), dan perilaku Calm/Run/Jump.
+  Akhiri dengan landing (tombol X; tier 5–6 wajib membawa Jaring Pendarat
+  di inventaris). Semua nilai mekanik bisa diubah di
+  `config/fishing_life/fishing.json`.
+- **Item baru**: Jaring Pendarat (landing net) untuk mendaratkan ikan
+  tier Sangat Sulit & Legendaris. Loot mancing vanilla kini hanya ikan
+  vanilla; ikan kustom selalu dari tabel spesies sesuai joran + lokasi.
+
+## Fitur v0.7
+
+- **Animasi memancing third-person prosedural** (dihitung di Java, bukan
+  aset dari mana pun): tahan charged-cast membuat karakter mengayun mundur
+  mengisi kekuatan lalu mengayun melempar; saat menunggu joran bergoyang
+  halus; ikan menggigit membuat joran menyentak (plus cipratan kecil);
+  selama minigame lengan memompa mengikuti ritme reel dan bergetar saat
+  tension tinggi; tangkapan berhasil dirayakan dengan joran terangkat,
+  senar putus dengan animasi terkulai. Pemain lain di layar ikut teranimasi
+  untuk fase lempar/tunggu/gigitan. Keybind opsional di Controls → Fishing
+  Life: charged-cast (default R, tahan & lepas untuk lemparan lebih jauh),
+  reel alternatif (default kosong), toggle animasi (default kosong).
+  Klik kanan vanilla tetap melempar dan menahan klik kanan tetap reel —
+  keybind tidak pernah memaksa/menggantikan kontrol vanilla.
+
+## Fitur v0.6
+
+- **Model ikan 3D anatomi realistis**: semua ikan (36 spesies + legendaris)
+  kini dimodelkan sebagai badan 3D bersegmen yang meruncing (kepala–badan–
+  ekor seperti ikan asli), lengkap dengan sirip ekor bercabang, sirip
+  punggung/perut/dada, plat insang, garis lateral, dan mata menonjol di
+  kedua sisi — plus ciri khas tiap spesies (pedang swordfish, umpan
+  bercahaya anglerfish, kumis lele, duri lionfish, sirip panjang mahi-mahi,
+  badan pipih flounder/stingray, mangkuk cumi gurita, cangkang kima, duri
+  bulu babi, ekor melingkar kuda laut, dst.). Model matang memakai bentuk
+  yang sama dengan palet warna keemasan. File sumber **Blockbench**
+  (`.bbmodel`, format java_block, tekstur tertanam) tersedia di folder
+  `blockbench/` dan bisa dibuka/diubah di Blockbench, lalu diekspor ulang
+  bila ingin tweak manual.
+
+## Fitur v0.5
+
+- **26 spesies baru** (total 36 ikan mentah + 36 matang): port katalog ikan
+  dari add-on Lemonty Fish (Bedrock) yang diimplementasikan ulang secara
+  orisinal di Java — anchovy, barracuda, crab, flounder, giant clam, giant
+  goldfish, golden trout, lionfish, mahi-mahi, pearl oyster, salmon king,
+  sea bass, sea urchin, shad, striped bass, swordfish, yellowfin tuna,
+  blobfish, anglerfish, koi, moray eel, oarfish, octopus, piranha, seahorse,
+  stingray. Tiap spesies punya habitat bioma sendiri (swordfish/oarfish/
+  anglerfish di laut dalam, lionfish/mahi di laut hangat, piranha di rawa,
+  dst.), masuk loot mancing kustom, jurnal dua kolom, dan sebagian dibeli
+  Fisherman dengan koin. Tekstur item digambar ulang dari skrip sendiri —
+  tidak ada aset dari add-on aslinya yang disalin. Item kolaborasi
+  (partner_fish) dan fauna raksasa ambient (paus/orca/hiu) add-on tersebut
+  tidak diporting.
+
 ## Fitur v0.4
 
 - **Ikan legendaris bos**: di spot Great (3%, khusus laut dalam dari
@@ -88,7 +160,7 @@ Tidak ada dependensi mod lain.
 
 ```bash
 ./gradlew build
-# jar hasil: build/libs/fishing-life-0.4.0.jar (+ sources jar)
+# jar hasil: build/libs/fishing-life-0.7.0.jar (+ sources jar)
 ```
 
 Pasang jar ke folder `mods` seperti mod Fabric biasa.
