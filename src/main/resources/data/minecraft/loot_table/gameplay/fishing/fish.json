@@ -37,6 +37,26 @@
     },
     {
      "type": "minecraft:item",
+     "name": "fishing_life:raw_trout",
+     "weight": 6
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:raw_clownfish",
+     "weight": 4
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:raw_mudfish",
+     "weight": 6
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:raw_icefish",
+     "weight": 4
+    },
+    {
+     "type": "minecraft:item",
      "name": "minecraft:cod",
      "weight": 15
     },

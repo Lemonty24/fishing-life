@@ -56,15 +56,28 @@ public class FishingCollectionState extends SavedData {
 		return get(uuid, "b", fishIdx);
 	}
 
+	// Jumlah varian shiny (langka, ukuran ×≥1.5) per ikan — v0.3.
+	public int shiny(final UUID uuid, final int fishIdx) {
+		return get(uuid, "y", fishIdx);
+	}
+
 	public int total(final UUID uuid) {
 		return get(uuid, "t", 0);
 	}
 
 	public void recordCatch(final UUID uuid, final int fishIdx, final int sizeCm, final int amount) {
+		recordCatch(uuid, fishIdx, sizeCm, amount, false);
+	}
+
+	public void recordCatch(final UUID uuid, final int fishIdx, final int sizeCm, final int amount,
+			final boolean shiny) {
 		for (int i = 0; i < amount; i++) {
 			set(uuid, "c", fishIdx, count(uuid, fishIdx) + 1);
 			if (sizeCm > best(uuid, fishIdx)) {
 				set(uuid, "b", fishIdx, sizeCm);
+			}
+			if (shiny) {
+				set(uuid, "y", fishIdx, shiny(uuid, fishIdx) + 1);
 			}
 			set(uuid, "t", 0, total(uuid) + 1);
 		}

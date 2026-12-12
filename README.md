@@ -8,11 +8,19 @@ suara, atau nama dari mod/addon pihak ketiga mana pun.
 Ikon mod ini adalah nelayan pixel-art orisinal yang sedang memegang ikan
 beserta jorannya.
 
-## Fitur v0.2
+## Fitur v0.3
 
-- **6 ikan mentah + 6 ikan matang**: sarden, bass, lele, kakap, tuna, sidat —
-  masuk loot mancing kustom (sarden paling umum, sidat paling langka), bisa
-  dimasak di furnace/smoker/campfire.
+- **Spot & bioma ikan**: lokasi memancing menentukan ikan — trout di sungai,
+  clownfish di laut hangat, mudfish di rawa, icefish di daerah beku, tuna/
+  kakap di laut, lele/sidat di rawa. Kualitas spot (Poor/Good/Great)
+  memengaruhi peluang ikan langka, lebar zona timing, ukuran tangkapan,
+  dan peluang shiny.
+- **Ikan shiny (langka)**: setiap tangkapan punya peluang kecil menjadi
+  shiny — ukuran lebih besar dan tercatat khusus di jurnal.
+- **10 ikan mentah + 10 ikan matang**: sarden, bass, lele, kakap, tuna,
+  sidat, trout, clownfish, mudfish, icefish — masuk loot mancing kustom
+  (sarden paling umum, sidat paling langka), bisa dimasak di
+  furnace/smoker/campfire.
 - **4 joran bertier** (model 3D kustom, seperti joran vanilla):
   Regular Rod → Kings Blue Rod → Blue Dragon Rod → Golden Dragon Rod,
   makin tinggi tier makin besar bonus luck kail + gigitan lebih cepat.
@@ -24,8 +32,8 @@ beserta jorannya.
   (dan kadang koin tembaga, lebih sering saat badai); malam memberi lele/
   sidat ekstra (dan kadang koin perak). Sesuai kesulitan ikan.
 - **Jurnal Ikan**: klik kanan item jurnal untuk membuka layar koleksi —
-  jumlah tangkapan & rekor ukuran (cm) per ikan, total, dan quest aktif.
-  Tersimpan permanen per pemain.
+  jumlah tangkapan, rekor ukuran (cm), dan tangkapan shiny per ikan, total,
+  dan quest aktif. Tersimpan permanen per pemain.
 - **Quest Fisherman**: sneak + klik kanan Fisherman untuk terima quest
   "tangkap N ikan jenis tertentu"; setor dengan cara yang sama untuk
   hadiah koin sesuai kelangkaan ikan.
@@ -64,13 +72,16 @@ Tidak ada dependensi mod lain.
 
 ```bash
 ./gradlew build
-# jar hasil: build/libs/fishing-life-0.2.0.jar (+ sources jar)
+# jar hasil: build/libs/fishing-life-0.3.0.jar (+ sources jar)
 ```
 
 Pasang jar ke folder `mods` seperti mod Fabric biasa.
 
-## Roadmap (belum ada di v0.2)
+## Roadmap (belum ada di v0.3)
 
+- Ikan legendaris "boss" + event memancing khusus
+- Turnamen memancing antar-pemain
+- Akuarium untuk memajang ikan hasil tangkapan
 - Geser kamera orang-pertama + animasi joran prosedural saat minigame
 - Supply Crate dari loot treasure
 - Menu konfigurasi (on/off minigame, laju progres/ketegangan)

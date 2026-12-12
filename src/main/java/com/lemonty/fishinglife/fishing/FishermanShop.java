@@ -39,6 +39,11 @@ public final class FishermanShop {
 		offers.add(sell(ModItems.FISH_RAW.get(3), 6, ModItems.COIN_SILVER, 1));
 		offers.add(sell(ModItems.FISH_RAW.get(4), 4, ModItems.COIN_SILVER, 2));
 		offers.add(sell(ModItems.FISH_RAW.get(5), 4, ModItems.COIN_GOLD, 1));
+		// Ikan khas bioma v0.3 (6 trout, 7 clownfish, 8 mudfish, 9 icefish)
+		offers.add(sell(ModItems.FISH_RAW.get(6), 8, ModItems.COIN_SILVER, 1));
+		offers.add(sell(ModItems.FISH_RAW.get(7), 6, ModItems.COIN_SILVER, 1));
+		offers.add(sell(ModItems.FISH_RAW.get(8), 8, ModItems.COIN_COPPER, 2));
+		offers.add(sell(ModItems.FISH_RAW.get(9), 6, ModItems.COIN_SILVER, 2));
 		// Jual ikan matang
 		offers.add(sell(ModItems.FISH_COOKED.get(0), 4, ModItems.COIN_COPPER, 2));
 		offers.add(sell(ModItems.FISH_COOKED.get(4), 4, ModItems.COIN_GOLD, 1));

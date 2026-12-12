@@ -26,13 +26,16 @@ public class FishJournalItem extends Item {
 		if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
 			UUID uuid = player.getUUID();
 			FishingCollectionState state = FishingCollectionState.obtain(serverLevel);
-			int[] counts = new int[6];
-			int[] bests = new int[6];
-			for (int i = 0; i < 6; i++) {
+			int species = ModItems.FISH_RAW.size();
+			int[] counts = new int[species];
+			int[] bests = new int[species];
+			int[] shinies = new int[species];
+			for (int i = 0; i < species; i++) {
 				counts[i] = state.count(uuid, i);
 				bests[i] = state.best(uuid, i);
+				shinies[i] = state.shiny(uuid, i);
 			}
-			ServerPlayNetworking.send(serverPlayer, new FishingJournalPayload(counts, bests,
+			ServerPlayNetworking.send(serverPlayer, new FishingJournalPayload(counts, bests, shinies,
 					state.total(uuid), state.questFishIdx(uuid),
 					state.questProgress(uuid), state.questNeeded(uuid)));
 		}

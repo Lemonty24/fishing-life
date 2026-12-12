@@ -89,6 +89,9 @@ public final class FishingMinigameManager {
 		final long startTick;
 		// Tier umpan yang dipakai untuk lemparan ini (0=tanpa,1=cacing,2=udang,3=emas).
 		final int baitTier;
+		// Spot v0.3: tipe bioma & kualitas di posisi kail saat gigitan mulai.
+		final FishingSpot.Type spotType;
+		final FishingSpot.Quality spotQuality;
 		float progress;
 		float tension;
 		volatile boolean reeling;
@@ -97,7 +100,7 @@ public final class FishingMinigameManager {
 		long idleTicks;
 
 		Session(FishingHook hook, InteractionHand hand, Difficulty difficulty, float progress, float tension,
-				long startTick, int baitTier) {
+				long startTick, int baitTier, FishingSpot.Type spotType, FishingSpot.Quality spotQuality) {
 			this.hook = hook;
 			this.hand = hand;
 			this.difficulty = difficulty;
@@ -105,6 +108,8 @@ public final class FishingMinigameManager {
 			this.tension = tension;
 			this.startTick = startTick;
 			this.baitTier = baitTier;
+			this.spotType = spotType;
+			this.spotQuality = spotQuality;
 		}
 
 		// Posisi marker timing 0–100: bolak-balik sin-like (segitiga) per periode.
@@ -116,13 +121,21 @@ public final class FishingMinigameManager {
 			return t * 100.0f;
 		}
 
-		// Umpan emas melebarkan zona sempurna; tier lain tanpa efek zona.
+		// Lebar zona: umpan melebarkan; spot GREAT +4 poin, spot POOR menyempit 3 poin.
+		float spotZoneAdjust() {
+			return switch (spotQuality) {
+				case GREAT -> 4.0f;
+				case POOR -> -3.0f;
+				default -> 0.0f;
+			};
+		}
+
 		float zoneMin() {
-			return Math.max(0.0f, difficulty.zoneMin - baitTier * 2.0f);
+			return Math.max(0.0f, difficulty.zoneMin - baitTier * 2.0f - spotZoneAdjust());
 		}
 
 		float zoneMax() {
-			return Math.min(100.0f, difficulty.zoneMax + baitTier * 2.0f);
+			return Math.min(100.0f, difficulty.zoneMax + baitTier * 2.0f + spotZoneAdjust());
 		}
 
 		boolean inZone(final long tick) {
@@ -147,6 +160,9 @@ public final class FishingMinigameManager {
 		final Map<net.minecraft.world.item.Item, Integer> invBefore = new HashMap<>();
 		final Set<UUID> entitiesBefore = new HashSet<>();
 		final long dueTick;
+		// Pengali ukuran & bonus peluang shiny dari kualitas spot sesi (v0.3).
+		float sizeMult = 1.0f;
+		float shinyBonus = 0.0f;
 
 		PendingCatch(final long dueTick) {
 			this.dueTick = dueTick;
@@ -157,7 +173,8 @@ public final class FishingMinigameManager {
 
 	// Ukuran tangkapan acak per indeks ikan (cm): sarden kecil ... tuna besar.
 	private static final int[][] SIZE_RANGE = {
-		{8, 18}, {15, 35}, {20, 50}, {18, 40}, {40, 90}, {30, 70}
+		{8, 18}, {15, 35}, {20, 50}, {18, 40}, {40, 90}, {30, 70},
+		{12, 30}, {6, 14}, {10, 25}, {15, 35}
 	};
 
 	private FishingMinigameManager() {
@@ -279,13 +296,20 @@ public final class FishingMinigameManager {
 					if (hand != null) {
 						Integer pendingBait = PENDING_BAIT.remove(player.getUUID());
 						int baitTier = pendingBait == null ? 0 : pendingBait;
-						session = new Session(hook, hand, rollDifficulty(player, hook, baitTier),
+						FishingSpot.Spot spot = player.level() instanceof ServerLevel serverLevel
+								? FishingSpot.detect(serverLevel, hook.blockPosition())
+								: new FishingSpot.Spot(FishingSpot.Type.LAKE, FishingSpot.Quality.POOR, 0);
+						session = new Session(hook, hand, rollDifficulty(player, hook, baitTier, spot),
 							30.0F,
-							10.0F, tick, baitTier);
+							10.0F, tick, baitTier, spot.type(), spot.quality());
 						session.wasSneaking = player.isShiftKeyDown();
 						SESSIONS.put(player.getUUID(), session);
 						freezeHook(hook);
 						splashAt(player, hook, 10, 0.25D);
+						player.sendOverlayMessage(Component.translatable("spot.fishing_life.info",
+								Component.translatable(spot.type().langKey()),
+								Component.translatable(spot.quality().langKey()))
+							.withStyle(ChatFormatting.AQUA));
 						sync(player, session, true);
 					}
 				}
@@ -434,7 +458,19 @@ public final class FishingMinigameManager {
 					for (int i = 0; i < amount; i++) {
 						int sizeCm = SIZE_RANGE[fishIdx][0]
 								+ random.nextInt(SIZE_RANGE[fishIdx][1] - SIZE_RANGE[fishIdx][0] + 1);
-						state.recordCatch(player.getUUID(), fishIdx, sizeCm, 1);
+						sizeCm = Math.max(1, Math.round(sizeCm * entry.getValue().sizeMult));
+						// Shiny v0.3: basis 1.5% + bonus spot; ukuran ×1.5–2.0.
+						boolean shiny = random.nextFloat() < 0.015f + entry.getValue().shinyBonus;
+						if (shiny) {
+							sizeCm = Math.round(sizeCm * (1.5f + random.nextFloat() * 0.5f));
+						}
+						state.recordCatch(player.getUUID(), fishIdx, sizeCm, 1, shiny);
+						if (shiny) {
+							player.sendOverlayMessage(Component.translatable(
+									"message.fishing_life.fishing.shiny",
+									gain.getKey().getDefaultInstance().getHoverName())
+								.withStyle(ChatFormatting.GOLD));
+						}
 					}
 				}
 			}
@@ -485,6 +521,14 @@ public final class FishingMinigameManager {
 			stack.hurtAndBreak(damage, player, session.hand.asEquipmentSlot());
 		}
 		weatherBonus(player, session.hook);
+		// Ikan khas bioma spot (v0.3): peluang mengikuti kualitas spot.
+		RandomSource spotRandom = player.level().getRandom();
+		if (spotRandom.nextFloat() < FishingSpot.biomeChance(session.spotQuality)) {
+			int idx = FishingSpot.biomeFishIdx(session.spotType, spotRandom);
+			player.drop(new ItemStack(ModItems.FISH_RAW.get(idx)), false);
+		}
+		pending.sizeMult = FishingSpot.sizeMult(session.spotQuality);
+		pending.shinyBonus = FishingSpot.shinyBonus(session.spotQuality);
 		PENDING_CATCHES.put(player.getUUID(), pending);
 		player.sendOverlayMessage(Component.translatable(
 				"message.fishing_life.fishing.success").withStyle(ChatFormatting.GREEN));
@@ -536,7 +580,8 @@ public final class FishingMinigameManager {
 			|| player.getItemInHand(InteractionHand.OFF_HAND).is(rod);
 	}
 
-	private static Difficulty rollDifficulty(ServerPlayer player, FishingHook hook, int baitTier) {
+	private static Difficulty rollDifficulty(ServerPlayer player, FishingHook hook, int baitTier,
+			FishingSpot.Spot spot) {
 		RandomSource random = player.level().getRandom();
 		float roll = random.nextFloat();
 		// Rod kustom lebih mudah sesuai tier; joran biasa paling sulit.
@@ -587,6 +632,16 @@ public final class FishingMinigameManager {
 		};
 		rareChance *= baitMult;
 		strongChance *= baitMult;
+		// Kualitas spot v0.3: GREAT lebih mudah (×0.85), POOR lebih sulit (×1.15).
+		if (spot != null) {
+			float spotMult = switch (spot.quality()) {
+				case GREAT -> 0.85f;
+				case POOR -> 1.15f;
+				default -> 1.0f;
+			};
+			rareChance *= spotMult;
+			strongChance *= spotMult;
+		}
 		if (roll < rareChance) {
 			return Difficulty.RARE;
 		}

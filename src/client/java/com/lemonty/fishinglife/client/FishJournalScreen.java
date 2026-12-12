@@ -10,7 +10,8 @@ import java.util.List;
 
 // Layar Jurnal Koleksi: daftar ikan (jumlah + rekor cm), total, quest aktif.
 public class FishJournalScreen extends Screen {
-	private static final String[] FISH_NAMES = {"sardine", "bass", "catfish", "snapper", "tuna", "eel"};
+	private static final String[] FISH_NAMES = {"sardine", "bass", "catfish", "snapper", "tuna", "eel",
+			"trout", "clownfish", "mudfish", "icefish"};
 
 	private final List<Component> lines = new ArrayList<>();
 
@@ -19,9 +20,15 @@ public class FishJournalScreen extends Screen {
 		lines.add(Component.translatable("screen.fishing_life.journal.total", payload.total()));
 		lines.add(Component.empty());
 		for (int i = 0; i < FISH_NAMES.length; i++) {
-			lines.add(Component.translatable("screen.fishing_life.journal.entry",
+			net.minecraft.network.chat.MutableComponent entry = Component.translatable("screen.fishing_life.journal.entry",
 					Component.translatable("item.fishing_life.raw_" + FISH_NAMES[i]),
-					payload.counts()[i], payload.bests()[i]));
+					payload.counts()[i], payload.bests()[i]);
+			// Bintang emas bila pernah menangkap varian shiny spesies ini.
+			if (i < payload.shinies().length && payload.shinies()[i] > 0) {
+				entry = entry.append(Component.translatable(
+						"screen.fishing_life.journal.shiny", payload.shinies()[i]));
+			}
+			lines.add(entry);
 		}
 		lines.add(Component.empty());
 		if (payload.questFishIdx() >= 0 && payload.questFishIdx() < FISH_NAMES.length) {

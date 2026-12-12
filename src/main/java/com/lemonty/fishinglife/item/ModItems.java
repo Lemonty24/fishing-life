@@ -86,11 +86,14 @@ public final class ModItems {
 		COIN_DIAMOND = register("coin_diamond", new Item.Properties().stacksTo(64));
 		COIN_EMERALD = register("coin_emerald", new Item.Properties().stacksTo(64));
 
-		String[] fishNames = {"sardine", "bass", "catfish", "snapper", "tuna", "eel"};
-		int[] rawNut = {1, 2, 2, 2, 3, 2};
-		float[] rawSat = {0.1f, 0.3f, 0.3f, 0.3f, 0.4f, 0.3f};
-		int[] cookedNut = {4, 6, 6, 6, 8, 7};
-		float[] cookedSat = {0.35f, 0.5f, 0.5f, 0.5f, 0.7f, 0.6f};
+		// 0..5 ikan umum; 6..9 ikan khas bioma v0.3 (trout sungai, clownfish
+		// laut hangat, mudfish rawa, icefish perairan beku).
+		String[] fishNames = {"sardine", "bass", "catfish", "snapper", "tuna", "eel",
+				"trout", "clownfish", "mudfish", "icefish"};
+		int[] rawNut = {1, 2, 2, 2, 3, 2, 2, 1, 2, 2};
+		float[] rawSat = {0.1f, 0.3f, 0.3f, 0.3f, 0.4f, 0.3f, 0.3f, 0.2f, 0.3f, 0.3f};
+		int[] cookedNut = {4, 6, 6, 6, 8, 7, 6, 4, 6, 6};
+		float[] cookedSat = {0.35f, 0.5f, 0.5f, 0.5f, 0.7f, 0.6f, 0.5f, 0.4f, 0.5f, 0.5f};
 		for (int i = 0; i < fishNames.length; i++) {
 			final int idx = i;
 			FISH_RAW.add(register("raw_" + fishNames[i], new Item.Properties()
