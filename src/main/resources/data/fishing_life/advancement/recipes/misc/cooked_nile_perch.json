@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_nile_perch"
+     {
+      "items": "fishing_life:raw_nile_perch"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

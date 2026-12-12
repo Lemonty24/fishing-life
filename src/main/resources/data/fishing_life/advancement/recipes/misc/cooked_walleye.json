@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_walleye"
+     {
+      "items": "fishing_life:raw_walleye"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

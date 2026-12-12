@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_largemouth_bass"
+     {
+      "items": "fishing_life:raw_largemouth_bass"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

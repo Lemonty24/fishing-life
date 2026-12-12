@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_albacore_tuna"
+     {
+      "items": "fishing_life:raw_albacore_tuna"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

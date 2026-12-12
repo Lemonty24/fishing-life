@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_blacktip_reef_shark"
+     {
+      "items": "fishing_life:raw_blacktip_reef_shark"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

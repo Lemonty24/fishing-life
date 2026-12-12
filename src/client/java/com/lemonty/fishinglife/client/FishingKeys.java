@@ -19,9 +19,12 @@ import net.minecraft.world.item.ItemStack;
 //   Default R. Klik kanan vanilla tetap melempar/di-retrieve seperti biasa —
 //   keybind ini tidak menggantikan keyUse sama sekali.
 // - reel alternatif: TAHAN sebagai tambahan klik kanan saat minigame.
-//   Default tidak terikat (UNKNOWN) supaya tidak bentrok sneak/apa pun.
+//   Default C (bisa diubah/di-unbind di Controls).
 // - toggle animasi: sekali tekan untuk menyalakan/mematikan animasi prosedural.
-//   Default tidak terikat (UNKNOWN).
+//   Default EQUAL (bisa diubah/di-unbind di Controls).
+// - landing: X, ATAU tap use (klik kanan) saat prompt landing muncul —
+//   supaya bisa dimainkan di launcher sentuh tanpa keyboard.
+// - drag (sentuh): tap attack (klik kiri) saat fight menyiklus preset drag.
 public final class FishingKeys {
 	public static KeyMapping chargedCast;
 	public static KeyMapping reelAlt;
@@ -31,6 +34,7 @@ public final class FishingKeys {
 	private static boolean chargeDirUp = true;
 	private static float accuracyPhase = 0.0f;
 	private static boolean prevUseDown = false;
+	private static boolean prevAttackDown = false;
 
 	private FishingKeys() {
 	}
@@ -40,9 +44,9 @@ public final class FishingKeys {
 		chargedCast = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.fishing_life.charged_cast", InputConstants.KEY_R, category));
 		reelAlt = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.fishing_life.reel_alt", InputConstants.Type.KEYSYM, -1, category));
+				"key.fishing_life.reel_alt", InputConstants.KEY_C, category));
 		toggleAnim = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.fishing_life.toggle_animation", InputConstants.Type.KEYSYM, -1, category));
+				"key.fishing_life.toggle_animation", InputConstants.KEY_EQUALS, category));
 		landingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.fishing_life.landing", InputConstants.KEY_X, category));
 	}
@@ -69,6 +73,19 @@ public final class FishingKeys {
 		boolean useDown = client.options != null && client.options.keyUse.isDown();
 		boolean usePressed = useDown && !prevUseDown;
 		prevUseDown = useDown;
+		// Landing via tap use (sentuh/keyboard): rising edge use saat fase
+		// LANDING (state 3) = tekan landing, sama seperti keybind X.
+		if (usePressed && ClientFishing.active() && ClientFishing.state() == 3) {
+			ClientFishing.queueLandingPress();
+		}
+		// Drag via tap attack (sentuh): rising edge attack saat FIGHT
+		// (state 2) menyiklus preset drag — alternatif mouse wheel.
+		boolean attackDown = client.options != null && client.options.keyAttack.isDown();
+		boolean attackPressed = attackDown && !prevAttackDown;
+		prevAttackDown = attackDown;
+		if (attackPressed && ClientFishing.active() && ClientFishing.state() == 2) {
+			ClientFishing.cycleDrag();
+		}
 		if (ClientFishing.charging() && usePressed) {
 			ClientFishing.clearCharging();
 			wasFullCharge = false;
@@ -122,6 +139,17 @@ public final class FishingKeys {
 			if (holdingRod && client.player.fishing == null
 					&& ClientPlayNetworking.canSend(FishingCastPayload.TYPE)) {
 				float minPower = (float) cfg.minPower();
+				// Ayunkan lengan joran (client) supaya animasi lempar FP/TP dan
+				// origin senar vanilla mengikuti gerakan lempar — jalur R
+				// sebelumnya tidak pernah swing sehingga senar tampak terlepas.
+				InteractionHand rodHand = InteractionHand.MAIN_HAND;
+				for (InteractionHand hand : new InteractionHand[]{InteractionHand.MAIN_HAND, InteractionHand.OFF_HAND}) {
+					if (client.player.getItemInHand(hand).getItem() instanceof FishingRodItem) {
+						rodHand = hand;
+						break;
+					}
+				}
+				client.player.swing(rodHand);
 				ClientPlayNetworking.send(new FishingCastPayload(
 						Math.max(minPower, power), ClientFishing.accuracyCursor()));
 			}

@@ -226,6 +226,7 @@ public final class FishingMinigameManager {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(FishingSyncPayload.TYPE, FishingSyncPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(FishingCatchPayload.TYPE, FishingCatchPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(FishingJournalPayload.TYPE, FishingJournalPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(FishingReelPayload.TYPE, FishingReelPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(FishingCastPayload.TYPE, FishingCastPayload.CODEC);
@@ -398,6 +399,7 @@ public final class FishingMinigameManager {
 				endSession(player);
 				player.sendOverlayMessage(Component.translatable(
 						"message.fishing_life.fishing.cancelled").withStyle(ChatFormatting.GRAY));
+				sendFailCard(player, "message.fishing_life.fishing.cancelled");
 				continue;
 			}
 			session.wasSneaking = sneakingNow;
@@ -537,6 +539,8 @@ public final class FishingMinigameManager {
 					double weightKg = FishConfig.weightFromLengthCm(def, lengthCm);
 					FishConfig.SizeCategory category = FishConfig.sizeCategoryFromLength(def, lengthCm);
 					int price = FishConfig.price(def, weightKg, category);
+					int prevBestG = state.bestWeightG(player.getUUID(), speciesId);
+					boolean newRecord = (int) Math.round(weightKg * 1000.0D) > prevBestG;
 					state.recordCatch(player.getUUID(), speciesId, weightKg, lengthCm, 1, shiny);
 					FishingTournamentManager.addPoints(player, lengthCm, shiny);
 					player.sendOverlayMessage(Component.translatable(
@@ -544,6 +548,11 @@ public final class FishingMinigameManager {
 						fishName, def.tier(), FishConfig.formatWeight(weightKg), lengthCm,
 						Component.translatable(category.langKey()), price, String.format(java.util.Locale.ROOT, "%.1f", entry.getValue().fightTicks / 20.0))
 						.withStyle(ChatFormatting.GREEN));
+					// Kartu hasil HUD (hanya tangkapan utama sesi: jumlah 1 per ikan;
+					// tangkapan ekstra vanilla/bioma ikut tampil sebagai kartu terakhir).
+					ServerPlayNetworking.send(player, FishingCatchPayload.caught(speciesId, def.tier(), weightKg,
+							lengthCm, category.langKey(), price, entry.getValue().fightTicks / 20.0f, shiny,
+							def.tier() == 6, newRecord));
 					if (shiny) {
 						player.sendOverlayMessage(Component.translatable(
 							"message.fishing_life.fishing.shiny",
@@ -706,7 +715,7 @@ public final class FishingMinigameManager {
 			return;
 		}
 		if (tick > session.hooksetDeadlineTick) {
-			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.escaped", "message.fishing_life.fishing.fail_hookset_missed");
 		}
 	}
 
@@ -812,15 +821,15 @@ public final class FishingMinigameManager {
 			return;
 		}
 		if (session.tensionAbs > 0.9D * maxTension && random.nextFloat() < cfg.slipChanceHighTension()) {
-			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.escaped", "message.fishing_life.fishing.fail_slipped");
 			return;
 		}
 		if (session.fightTicks > Math.round(FishingMechanicsConfig.fightTimeoutSec(tier) * 20.0D)) {
-			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.escaped", "message.fishing_life.fishing.fail_timeout");
 			return;
 		}
 		if (session.distance01 >= 1.0D) {
-			escapeFish(player, session, "message.fishing_life.fishing.escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.escaped", "message.fishing_life.fishing.fail_escaped_far");
 			return;
 		}
 		if (session.stamina <= 0.0D) {
@@ -856,7 +865,7 @@ public final class FishingMinigameManager {
 		if (tier >= cfg.landingNetTier() && !hasLandingNet(player)) {
 			player.sendOverlayMessage(Component.translatable(
 				"message.fishing_life.fishing.landing_net_required").withStyle(ChatFormatting.RED));
-			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped", "message.fishing_life.fishing.landing_net_required");
 			return;
 		}
 		if (session.landingPressed) {
@@ -872,13 +881,26 @@ public final class FishingMinigameManager {
 				session.landingDeadlineTick = tick + Math.max(5L, Math.round(cfg.landingWindowSec() * 20.0D));
 				return;
 			}
-			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped");
+			escapeFish(player, session, "message.fishing_life.fishing.landing_escaped", "message.fishing_life.fishing.fail_landing_failed");
 		}
 	}
 
 	private static void escapeFish(final ServerPlayer player, final Session session, final String msgKey) {
+		escapeFish(player, session, msgKey, msgKey);
+	}
+
+	// reasonKey = alasan spesifik untuk kartu gagal di HUD client.
+	private static void escapeFish(final ServerPlayer player, final Session session, final String msgKey,
+			final String reasonKey) {
 		endSession(player);
 		player.sendOverlayMessage(Component.translatable(msgKey).withStyle(ChatFormatting.GRAY));
+		ServerPlayNetworking.send(player, FishingCatchPayload.failure(reasonKey));
+	}
+
+	public static void sendFailCard(final ServerPlayer player, final String reasonKey) {
+		if (player != null) {
+			ServerPlayNetworking.send(player, FishingCatchPayload.failure(reasonKey));
+		}
 	}
 
 	private static void succeed(ServerPlayer player, Session session) {
@@ -949,6 +971,7 @@ public final class FishingMinigameManager {
 			SoundEvents.ITEM_BREAK, SoundSource.NEUTRAL, 1.0f, 0.8f);
 		player.sendSystemMessage(Component.translatable("message.fishing_life.fishing.line_snapped")
 			.withStyle(ChatFormatting.RED));
+		ServerPlayNetworking.send(player, FishingCatchPayload.failure("message.fishing_life.fishing.fail_line_broke"));
 	}
 
 	private static void endSession(ServerPlayer player) {
@@ -984,7 +1007,8 @@ public final class FishingMinigameManager {
 		if (session.phase == Session.Phase.HOOKSET && session.hooksetWindowTicks > 0) {
 			timer01 = (float) Math.max(0.0D, Math.min(1.0D, (double) (session.hooksetDeadlineTick - tick) / (double) session.hooksetWindowTicks));
 		} else if (session.phase == Session.Phase.LANDING) {
-			timer01 = (float) Math.max(0.0D, Math.min(1.0D, (double) (session.landingDeadlineTick - tick) / 30.0D));
+			double landingTicks = Math.max(1.0D, FishingMechanicsConfig.settings().landingWindowSec() * 20.0D);
+			timer01 = (float) Math.max(0.0D, Math.min(1.0D, (double) (session.landingDeadlineTick - tick) / landingTicks));
 		} else if (session.phase == Session.Phase.FIGHT) {
 			timer01 = stamina01;
 		}
@@ -995,9 +1019,17 @@ public final class FishingMinigameManager {
 			case FIGHT -> (1.0f - stamina01) * 100.0f;
 			case LANDING -> 100.0f;
 		};
+		int fishStateInt = switch (session.fishState) {
+			case CALM -> 0;
+			case RUN -> 1;
+			case JUMP -> 2;
+		};
+		int speciesIdx = session.chosen != null ? FishConfig.indexOf(session.chosen.id()) : -1;
+		int fishTier = session.chosen != null ? session.chosen.tier() : 0;
 		ServerPlayNetworking.send(player, new FishingSyncPayload(progressCompat, tensionPct,
 				session.timingPos(tick), session.zoneMin(), session.zoneMax(), active,
-				stateInt, stamina01, (float) session.distance01, (float) session.drag01, timer01, session.bobberState));
+				stateInt, stamina01, (float) session.distance01, (float) session.drag01, timer01, session.bobberState,
+				fishStateInt, speciesIdx, fishTier, (float) session.chosenWeightKg, session.chosenLengthCm));
 	}
 
 	private static boolean holdsRod(ServerPlayer player, net.minecraft.world.item.Item rod) {
@@ -1107,5 +1139,35 @@ public final class FishingMinigameManager {
 
 	private static boolean isFishingRod(ItemStack stack) {
 		return !stack.isEmpty() && stack.getItem() instanceof FishingRodItem;
+	}
+
+	// Ringkasan debug sesi untuk perintah /fishinglife debug (Step 7):
+	// fase, tension/stamina/distance/drag, sisa window hook-set/landing,
+	// status ikan, dan identitas ikan terpilih (bila sudah di-roll).
+	public static String debugInfo(final ServerPlayer player) {
+		Session session = SESSIONS.get(player.getUUID());
+		if (session == null) {
+			return "FishingLife debug: tidak ada sesi aktif untuk " + player.getGameProfile().name()
+					+ " (lempar joran ke air, jangan sneak).";
+		}
+		long tick = player.level().getServer() != null ? player.level().getServer().getTickCount() : session.startTick;
+		double tensionPct = session.gear != null && session.gear.maxLineTension() > 0.0D
+				? session.tensionAbs / session.gear.maxLineTension() * 100.0D : 0.0D;
+		double staminaPct = session.maxStamina > 0.0D ? session.stamina / session.maxStamina * 100.0D : 0.0D;
+		String fish = session.chosen != null
+				? session.chosen.id() + " tier" + session.chosen.tier()
+						+ " " + String.format(java.util.Locale.ROOT, "%.2f", session.chosenWeightKg) + "kg"
+						+ " " + session.chosenLengthCm + "cm"
+				: "(belum di-roll)";
+		long windowLeft = switch (session.phase) {
+			case HOOKSET -> Math.max(0L, session.hooksetDeadlineTick - tick);
+			case LANDING -> Math.max(0L, session.landingDeadlineTick - tick);
+			default -> -1L;
+		};
+		return String.format(java.util.Locale.ROOT,
+				"FishingLife debug: phase=%s bobber=%d tension=%.0f%% stamina=%.0f%% distance=%.2f drag=%.2f "
+						+ "fishState=%s activity=%.2f windowLeftTicks=%d fish=%s",
+				session.phase, session.bobberState, tensionPct, staminaPct, session.distance01, session.drag01,
+				session.fishState, session.activity, windowLeft, fish);
 	}
 }

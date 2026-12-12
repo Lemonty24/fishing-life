@@ -1,5 +1,6 @@
 package com.lemonty.fishinglife.client;
 
+import com.lemonty.fishinglife.fishing.FishingCatchPayload;
 import com.lemonty.fishinglife.mixin.FishingHookAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,6 +33,15 @@ public final class ClientFishing {
 	private static volatile int bobberState;
 	private static volatile float accuracyCursor = 0.5f;
 	private static volatile boolean landingQueued;
+	// --- Data ikan dari sync baru (FishingSyncPayload field tambahan) ---
+	private static volatile int fishState; // 0 calm, 1 run, 2 jump
+	private static volatile int speciesIdx = -1;
+	private static volatile int fishTier;
+	private static volatile float fishWeightKg;
+	private static volatile int fishLengthCm;
+	// --- Kartu hasil tangkap/gagal terakhir (FishingCatchPayload) ---
+	private static volatile FishingCatchPayload catchCard;
+	private static volatile long catchCardExpiryMs;
 	// --- State animasi joran orang-pertama (orisinal, prosedural per tick) ---
 	private static volatile int animTime;
 	private static volatile int castTicks = -1;
@@ -82,6 +92,13 @@ public final class ClientFishing {
 		bobberState = 0;
 		accuracyCursor = 0.5f;
 		landingQueued = false;
+		fishState = 0;
+		speciesIdx = -1;
+		fishTier = 0;
+		fishWeightKg = 0.0f;
+		fishLengthCm = 0;
+		catchCard = null;
+		catchCardExpiryMs = 0L;
 		active = false;
 		progress = 0.0f;
 		tension = 0.0f;
@@ -109,15 +126,85 @@ public final class ClientFishing {
 			final float newZoneMin, final float newZoneMax, final boolean newActive,
 			final int newState, final float newStamina01, final float newDistance01,
 			final float newDrag01, final float newTimer01, final int newBobberState) {
+		setSession(newProgress, newTension, newTiming, newZoneMin, newZoneMax, newActive,
+				newState, newStamina01, newDistance01, newDrag01, newTimer01, newBobberState,
+				0, -1, 0, 0.0f, 0);
+	}
+
+	public static void setSession(final float newProgress, final float newTension, final float newTiming,
+			final float newZoneMin, final float newZoneMax, final boolean newActive,
+			final int newState, final float newStamina01, final float newDistance01,
+			final float newDrag01, final float newTimer01, final int newBobberState,
+			final int newFishState, final int newSpeciesIdx, final int newFishTier,
+			final float newFishWeightKg, final int newFishLengthCm) {
 		set(newProgress, newTension, newTiming, newZoneMin, newZoneMax, newActive);
 		fishingState = newState;
 		stamina01 = Math.max(0.0f, Math.min(1.0f, newStamina01));
 		distance01 = Math.max(0.0f, Math.min(1.0f, newDistance01));
 		timer01 = Math.max(0.0f, Math.min(1.0f, newTimer01));
 		bobberState = newBobberState;
+		fishState = newFishState;
+		speciesIdx = newSpeciesIdx;
+		fishTier = newFishTier;
+		fishWeightKg = newFishWeightKg;
+		fishLengthCm = newFishLengthCm;
 		if (newActive) {
 			drag01 = Math.max(0.0f, Math.min(1.0f, newDrag01));
 		}
+	}
+
+	public static int fishState() {
+		return fishState;
+	}
+
+	public static int speciesIdx() {
+		return speciesIdx;
+	}
+
+	public static int fishTier() {
+		return fishTier;
+	}
+
+	public static float fishWeightKg() {
+		return fishWeightKg;
+	}
+
+	public static int fishLengthCm() {
+		return fishLengthCm;
+	}
+
+	// Siklus preset drag untuk kontrol sentuh (tap attack saat fight):
+	// 0.25 → 0.5 → 0.75 → 1.0 → 0.25 …
+	public static void cycleDrag() {
+		float[] presets = {0.25f, 0.5f, 0.75f, 1.0f};
+		float next = presets[0];
+		for (float preset : presets) {
+			if (drag01 < preset - 0.01f) {
+				next = preset;
+				break;
+			}
+			next = preset;
+		}
+		// Lewati preset yang sama persis dengan nilai sekarang.
+		if (Math.abs(next - drag01) < 0.01f) {
+			next = presets[0];
+		}
+		drag01 = next;
+	}
+
+	// Tampilkan kartu hasil tangkap/gagal selama ~7 detik (sukses) /
+	// ~4.5 detik (gagal), digambar FishingMinigameBarElement.
+	public static void setCatchCard(final FishingCatchPayload payload) {
+		catchCard = payload;
+		long shownMs = payload != null && payload.success() ? 7000L : 4500L;
+		catchCardExpiryMs = System.currentTimeMillis() + shownMs;
+	}
+
+	public static FishingCatchPayload catchCard() {
+		if (catchCard == null || System.currentTimeMillis() > catchCardExpiryMs) {
+			return null;
+		}
+		return catchCard;
 	}
 
 	public static int state() {

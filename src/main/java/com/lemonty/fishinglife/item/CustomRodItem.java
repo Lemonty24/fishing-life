@@ -101,6 +101,9 @@ public class CustomRodItem extends FishingRodItem {
 				player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 						SoundEvents.FISHING_BOBBER_THROW, SoundSource.NEUTRAL, 0.5f,
 						0.55f + clamped * 0.5f);
+				// Ayunkan lengan di server juga agar pemain lain melihat lemparan
+				// dan attackAnim ikut bergerak (origin senar vanilla FP/TP).
+				player.swing(hand);
 				rod.castHook((ServerLevel) player.level(), player, hand, stack, clamped, accuracy);
 				player.awardStat(Stats.ITEM_USED.get(rod));
 				return true;
@@ -146,7 +149,7 @@ public class CustomRodItem extends FishingRodItem {
 			float accErr = (Math.max(0.0f, Math.min(1.0f, accuracy)) - 0.5f) * 2.0f;
 			float yawErr = accErr * (float) gear.castAccuracy() * 90.0f;
 			float speedScale = (float) Math.max(0.6D, Math.min(1.6D, gear.maxCastDistance() / 16.0D));
-			hook.shootFromRotation(player, player.getXRot() - yawErr * 0.5f, player.getYRot() + yawErr, 0.0f,
+			hook.shootFromRotation(player, player.getXRot() - yawErr * 0.15f, player.getYRot() + yawErr, 0.0f,
 					(0.35f + power * 0.45f) * speedScale, 1.0f);
 		}
 		Projectile.spawnProjectile(hook, serverLevel, stack);

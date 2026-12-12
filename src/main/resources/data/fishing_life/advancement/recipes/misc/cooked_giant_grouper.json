@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_giant_grouper"
+     {
+      "items": "fishing_life:raw_giant_grouper"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

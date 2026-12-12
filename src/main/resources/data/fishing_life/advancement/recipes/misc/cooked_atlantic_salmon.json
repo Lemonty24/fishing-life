@@ -10,7 +10,9 @@
   "has_fish": {
    "conditions": {
     "items": [
-     "fishing_life:raw_atlantic_salmon"
+     {
+      "items": "fishing_life:raw_atlantic_salmon"
+     }
     ]
    },
    "trigger": "minecraft:inventory_changed"

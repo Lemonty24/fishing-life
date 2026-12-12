@@ -8,6 +8,52 @@ suara, atau nama dari mod/addon pihak ketiga mana pun.
 Ikon mod ini adalah nelayan pixel-art orisinal yang sedang memegang ikan
 beserta jorannya.
 
+## Rilisan v0.8 — perbaikan HUD sentuh, ikon ikan, senar & kartu hasil
+
+- **HUD di tengah layar**: bar minigame (cast power/akurasi, tunggu/gigit,
+  hook-set, stamina, tension, jarak, drag, status Calm/Run/Jump, prompt
+  landing) sekarang muncul di tengah layar dengan ukuran lebih besar —
+  sebelumnya di bawah layar sehingga tertutup kontrol overlay launcher
+  sentuh. Bar timing lama (tidak dipakai server) dihapus.
+- **Kartu hasil tangkap/gagal**: sukses menampilkan nama, tier, berat (kg),
+  panjang (cm), kategori ukuran, harga, dan waktu fight (+ tanda rekor
+  pribadi/shiny/legendaris); gagal menampilkan alasan jelas (hook-set
+  meleset, senar putus, ikan kabur, landing gagal).
+- **Kontrol sentuh penuh**: semua aksi jalan dengan tombol vanilla
+  use/attack — tap use = lempar/hook-set/landing, tahan use = reel,
+  tap attack saat fight = siklus preset drag. Landing tidak lagi wajib
+  tombol X (tetap bisa: X atau tap use).
+- **Ikon ikan diperbaiki**: 23 ikan raw tidak lagi kotak hitam (sebelumnya
+  menunjuk tekstur placeholder hitam; kini memakai model 3D + tekstur asli
+  per spesies) dan 46 ikan raw/cooked tidak lagi checkerboard ungu-hitam
+  (UV model Blockbench 64px dinormalisasi ke ruang 0–16 dan geometri
+  diskalakan ulang ke kotak 0–16 — sekaligus memperbaiki bentuk raksasa
+  white wedge di tangan pertama untuk ikan besar).
+- **Senar charged-cast**: lemparan R kini mengayunkan lengan (dulu tidak
+  pernah swing sehingga senar tampak terlepas dari joran).
+- **Keybind default baru**: reel alternatif = **C**, toggle animasi =
+  **EQUAL** (sebelumnya keduanya kosong).
+- **Debug**: `/fishinglife debug [player]` (permission gamemaster)
+  menampilkan fase sesi, tension, stamina, jarak, drag, status ikan,
+  sisa window hook-set/landing, dan id/tier/berat ikan di chat.
+
+## Kontrol
+
+| Aksi | Default (keyboard) | Sentuh / mouse |
+|---|---|---|
+| Lempar normal | Klik kanan (use) | Tap use |
+| Charged cast (opsional) | Tahan **R**, lepas untuk melempar | — |
+| Batal charged cast | Klik kanan saat charging | — |
+| Hook-set | Tekan use sekali saat prompt "TARIK!" | Tap use |
+| Reel selama fight | Tahan use | Tahan use |
+| Reel alternatif | Tahan **C** | — |
+| Drag | Mouse wheel saat fight | Tap **attack** (klik kiri) saat fight = siklus 25→50→75→100% |
+| Landing | **X** atau tap use saat prompt landing | Tap use |
+| Toggle animasi | **EQUAL** | — |
+
+Semua keybind bisa diubah/di-unbind di Controls → Fishing Life. HUD hanya
+muncul saat sesi minigame aktif (kail di air, tidak sneak).
+
 ## Rilisan v0.7 — 23 spesies ikan baru & mekanik Fishing Planet
 
 - **Katalog ikan diganti total**: 36 spesies lama + legendaris umum diganti
@@ -45,7 +91,7 @@ beserta jorannya.
   senar putus dengan animasi terkulai. Pemain lain di layar ikut teranimasi
   untuk fase lempar/tunggu/gigitan. Keybind opsional di Controls → Fishing
   Life: charged-cast (default R, tahan & lepas untuk lemparan lebih jauh),
-  reel alternatif (default kosong), toggle animasi (default kosong).
+  reel alternatif (default C), toggle animasi (default EQUAL).
   Klik kanan vanilla tetap melempar dan menahan klik kanan tetap reel —
   keybind tidak pernah memaksa/menggantikan kontrol vanilla.
 
@@ -160,7 +206,7 @@ Tidak ada dependensi mod lain.
 
 ```bash
 ./gradlew build
-# jar hasil: build/libs/fishing-life-0.7.0.jar (+ sources jar)
+# jar hasil: build/libs/fishing-life-0.8.1.jar (+ sources jar)
 ```
 
 Pasang jar ke folder `mods` seperti mod Fabric biasa.
