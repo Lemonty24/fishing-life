@@ -1,0 +1,61 @@
+package com.lemonty.fishinglife.fishing;
+
+import com.lemonty.fishinglife.block.ModBlocks;
+import com.lemonty.fishinglife.item.ModItems;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+
+// Katalog Fisherman: beli hasil tangkapan & plastik pemain dengan koin,
+// jual perlengkapan mancing.
+// xp 0 supaya villager tidak level-up.
+public final class FishermanShop {
+	private static final int MAX_USES = 64;
+
+	private FishermanShop() {
+	}
+
+	private static MerchantOffer sell(final Item from, final int fromCount, final Item coin, final int coinCount) {
+		return new MerchantOffer(new ItemCost(from, fromCount), new ItemStack(coin, coinCount), MAX_USES, 0, 0.0F);
+	}
+
+	private static MerchantOffer buy(final Item coin, final int coinCount, final ItemStack result) {
+		return new MerchantOffer(new ItemCost(coin, coinCount), result, MAX_USES, 0, 0.0F);
+	}
+
+	private static MerchantOffer buy(final Item coin, final int coinCount, final Item result, final int resultCount) {
+		return buy(coin, coinCount, new ItemStack(result, resultCount));
+	}
+
+	public static MerchantOffers buildOffers() {
+		final MerchantOffers offers = new MerchantOffers();
+		// Jual ikan mentah (indeks = ModItems.FISH_RAW: sardine,bass,catfish,snapper,tuna,eel)
+		offers.add(sell(ModItems.FISH_RAW.get(0), 8, ModItems.COIN_COPPER, 2));
+		offers.add(sell(ModItems.FISH_RAW.get(1), 8, ModItems.COIN_SILVER, 1));
+		offers.add(sell(ModItems.FISH_RAW.get(2), 8, ModItems.COIN_SILVER, 1));
+		offers.add(sell(ModItems.FISH_RAW.get(3), 6, ModItems.COIN_SILVER, 1));
+		offers.add(sell(ModItems.FISH_RAW.get(4), 4, ModItems.COIN_SILVER, 2));
+		offers.add(sell(ModItems.FISH_RAW.get(5), 4, ModItems.COIN_GOLD, 1));
+		// Jual ikan matang
+		offers.add(sell(ModItems.FISH_COOKED.get(0), 4, ModItems.COIN_COPPER, 2));
+		offers.add(sell(ModItems.FISH_COOKED.get(4), 4, ModItems.COIN_GOLD, 1));
+		// Jual sampah plastik (didaur ulang Fisherman; blok Recycle memberi copper juga)
+		offers.add(sell(ModItems.PLASTIC_SCRAP, 16, ModItems.COIN_COPPER, 3));
+		offers.add(sell(Items.STRING, 8, ModItems.COIN_COPPER, 1));
+		// Beli perlengkapan & makanan
+		offers.add(buy(ModItems.COIN_COPPER, 8, Items.FISHING_ROD, 1));
+		offers.add(buy(ModItems.COIN_COPPER, 4, Items.BREAD, 1));
+		offers.add(buy(ModItems.COIN_SILVER, 6, ModItems.FISH_RAW.get(4), 4));
+		offers.add(buy(ModItems.COIN_SILVER, 12, ModItems.FISH_COOKED.get(4), 4));
+		offers.add(buy(ModItems.COIN_SILVER, 16, Items.COOKED_BEEF, 2));
+		offers.add(buy(ModItems.COIN_SILVER, 8, ModItems.REGULAR_ROD, 1));
+		offers.add(buy(ModItems.COIN_GOLD, 16, ModItems.KINGS_BLUE_ROD, 1));
+		offers.add(buy(ModItems.COIN_GOLD, 24, ModItems.BLUE_DRAGON_ROD, 1));
+		offers.add(buy(ModItems.COIN_DIAMOND, 2, ModItems.GOLDEN_DRAGON_ROD, 1));
+		offers.add(buy(ModItems.COIN_DIAMOND, 32, ModBlocks.RECYCLE_BLOCK_ITEM, 1));
+		return offers;
+	}
+}

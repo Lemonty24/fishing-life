@@ -1,0 +1,130 @@
+package com.lemonty.fishinglife.item;
+
+import com.lemonty.fishinglife.FishingLife;
+import com.lemonty.fishinglife.entity.ModEntities;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SpawnEggItem;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Item Fishing Life: 6 ikan mentah/matang, sampah plastik, koin, 4 joran
+// bertier, dan spawn egg Fisherman. Semua model/tekstur orisinal buatan
+// Lemonty24 (dihasilkan via skrip dari palet warna sendiri).
+public final class ModItems {
+	public static Item COIN_GOLD;
+	public static Item COIN_SILVER;
+	public static Item COIN_COPPER;
+	public static Item COIN_DIAMOND;
+	public static Item COIN_EMERALD;
+
+	// Indeks array = urutan berat loot (sarden umum ... eel langka).
+	public static final List<Item> FISH_RAW = new ArrayList<>();
+	public static final List<Item> FISH_COOKED = new ArrayList<>();
+	public static Item PLASTIC_SCRAP;
+
+	public static Item KINGS_BLUE_ROD;
+	public static Item REGULAR_ROD;
+	public static Item BLUE_DRAGON_ROD;
+	public static Item GOLDEN_DRAGON_ROD;
+
+	public static Item FISHERMAN_SPAWN_EGG;
+
+	private ModItems() {
+	}
+
+	private static Item register(String path, Item.Properties props) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
+		return Registry.register(BuiltInRegistries.ITEM, key, new Item(props.setId(key)));
+	}
+
+	// Varian untuk joran kustom: luckBonus = bonus luck kail permanen,
+	// lureReduction = pengurang tick tunggu gigitan (dibatasi min 20 tick).
+	private static CustomRodItem registerRod(String path, Item.Properties props, int luckBonus, int lureReduction) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
+		return Registry.register(BuiltInRegistries.ITEM, key,
+				new CustomRodItem(props.setId(key), luckBonus, lureReduction));
+	}
+
+	private static SpawnEggItem registerSpawnEgg(String path, Item.Properties props) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, FishingLife.id(path));
+		return Registry.register(BuiltInRegistries.ITEM, key, new SpawnEggItem(props.setId(key)));
+	}
+
+	public static void register() {
+		COIN_GOLD = register("coin_gold", new Item.Properties().stacksTo(64));
+		COIN_SILVER = register("coin_silver", new Item.Properties().stacksTo(64));
+		COIN_COPPER = register("coin_copper", new Item.Properties().stacksTo(64));
+		COIN_DIAMOND = register("coin_diamond", new Item.Properties().stacksTo(64));
+		COIN_EMERALD = register("coin_emerald", new Item.Properties().stacksTo(64));
+
+		String[] fishNames = {"sardine", "bass", "catfish", "snapper", "tuna", "eel"};
+		int[] rawNut = {1, 2, 2, 2, 3, 2};
+		float[] rawSat = {0.1f, 0.3f, 0.3f, 0.3f, 0.4f, 0.3f};
+		int[] cookedNut = {4, 6, 6, 6, 8, 7};
+		float[] cookedSat = {0.35f, 0.5f, 0.5f, 0.5f, 0.7f, 0.6f};
+		for (int i = 0; i < fishNames.length; i++) {
+			final int idx = i;
+			FISH_RAW.add(register("raw_" + fishNames[i], new Item.Properties()
+					.stacksTo(64)
+					.food(new FoodProperties.Builder()
+							.nutrition(rawNut[idx])
+							.saturationModifier(rawSat[idx])
+							.build())));
+			FISH_COOKED.add(register("cooked_" + fishNames[i], new Item.Properties()
+					.stacksTo(64)
+					.food(new FoodProperties.Builder()
+							.nutrition(cookedNut[idx])
+							.saturationModifier(cookedSat[idx])
+							.build())));
+		}
+		PLASTIC_SCRAP = register("plastic_scrap", new Item.Properties().stacksTo(64));
+
+		KINGS_BLUE_ROD = registerRod("kings_blue_rod", new Item.Properties()
+				.durability(512).rarity(Rarity.EPIC), 2, 40);
+		REGULAR_ROD = registerRod("regular_rod", new Item.Properties()
+				.durability(256).rarity(Rarity.RARE), 1, 20);
+		BLUE_DRAGON_ROD = registerRod("blue_dragon_rod", new Item.Properties()
+				.durability(768).rarity(Rarity.EPIC), 2, 50);
+		GOLDEN_DRAGON_ROD = registerRod("golden_dragon_rod", new Item.Properties()
+				.durability(1024).rarity(Rarity.EPIC), 3, 60);
+
+		FISHERMAN_SPAWN_EGG = registerSpawnEgg("fisherman_spawn_egg",
+				new Item.Properties().spawnEgg(ModEntities.FISHERMAN));
+
+		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, FishingLife.id("main"),
+				net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab.builder()
+					.title(Component.translatable("itemGroup.fishing_life.main"))
+					.icon(() -> new net.minecraft.world.item.ItemStack(KINGS_BLUE_ROD))
+					.displayItems((params, out) -> {
+						out.accept(COIN_GOLD);
+						out.accept(COIN_SILVER);
+						out.accept(COIN_COPPER);
+						out.accept(COIN_DIAMOND);
+						out.accept(COIN_EMERALD);
+						for (Item fish : FISH_RAW) {
+							out.accept(fish);
+						}
+						for (Item fish : FISH_COOKED) {
+							out.accept(fish);
+						}
+						out.accept(PLASTIC_SCRAP);
+						out.accept(KINGS_BLUE_ROD);
+						out.accept(REGULAR_ROD);
+						out.accept(BLUE_DRAGON_ROD);
+						out.accept(GOLDEN_DRAGON_ROD);
+						out.accept(FISHERMAN_SPAWN_EGG);
+						out.accept(com.lemonty.fishinglife.block.ModBlocks.RECYCLE_BLOCK_ITEM);
+					})
+					.build());
+	}
+}

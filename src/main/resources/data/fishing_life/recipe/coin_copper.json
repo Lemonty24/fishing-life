@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:smelting",
+	"experience": 0.7,
+	"cookingtime": 200,
+	"group": "coin_copper",
+	"ingredient": "minecraft:copper_ingot",
+	"result": {
+		"id": "fishing_life:coin_copper",
+		"count": 1
+	}
+}

@@ -1,0 +1,103 @@
+{
+ "type": "minecraft:fishing",
+ "random_sequence": "minecraft:gameplay/fishing/treasure",
+ "pools": [
+  {
+   "rolls": 1.0,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:coin_copper",
+     "weight": 12
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:coin_silver",
+     "weight": 5
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:coin_gold",
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:coin_diamond",
+     "weight": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:name_tag",
+     "weight": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:saddle",
+     "weight": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:bow",
+     "weight": 1,
+     "functions": [
+      {
+       "function": "minecraft:set_damage",
+       "damage": {
+        "type": "minecraft:uniform",
+        "min": 0.0,
+        "max": 0.25
+       }
+      },
+      {
+       "function": "minecraft:enchant_with_levels",
+       "levels": 30.0,
+       "options": "#minecraft:on_random_loot"
+      }
+     ]
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:fishing_rod",
+     "weight": 1,
+     "functions": [
+      {
+       "function": "minecraft:set_damage",
+       "damage": {
+        "type": "minecraft:uniform",
+        "min": 0.0,
+        "max": 0.25
+       }
+      },
+      {
+       "function": "minecraft:enchant_with_levels",
+       "levels": 30.0,
+       "options": "#minecraft:on_random_loot"
+      }
+     ]
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:book",
+     "weight": 1,
+     "functions": [
+      {
+       "function": "minecraft:enchant_with_levels",
+       "levels": 30.0,
+       "options": "#minecraft:on_random_loot"
+      }
+     ]
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:nautilus_shell",
+     "weight": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:coin_emerald",
+     "weight": 3
+    }
+   ]
+  }
+ ]
+}

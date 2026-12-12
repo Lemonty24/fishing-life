@@ -1,0 +1,108 @@
+{
+ "type": "minecraft:fishing",
+ "random_sequence": "minecraft:gameplay/fishing/junk",
+ "pools": [
+  {
+   "rolls": 1.0,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "fishing_life:plastic_scrap",
+     "weight": 20
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:lily_pad",
+     "weight": 17
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:leather_boots",
+     "functions": [
+      {
+       "function": "minecraft:set_damage",
+       "damage": {
+        "type": "minecraft:uniform",
+        "min": 0.0,
+        "max": 0.9
+       }
+      }
+     ],
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:leather",
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:bone",
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:rotten_flesh",
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:potion",
+     "weight": 8,
+     "functions": [
+      {
+       "function": "minecraft:set_potion",
+       "id": "minecraft:water"
+      }
+     ]
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:bowl",
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:tripwire_hook",
+     "weight": 8
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:string",
+     "weight": 5
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:stick",
+     "weight": 5
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:fishing_rod",
+     "functions": [
+      {
+       "function": "minecraft:set_damage",
+       "damage": {
+        "type": "minecraft:uniform",
+        "min": 0.0,
+        "max": 0.9
+       }
+      }
+     ],
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:ink_sac",
+     "weight": 1,
+     "functions": [
+      {
+       "function": "minecraft:set_count",
+       "count": 10.0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "schemaVersion": 1,
+ "id": "fishing_life",
+ "version": "${version}",
+ "name": "Fishing Life",
+ "description": "Original fishing mod: custom fish, tiered rods, fishing minigame, coins, a Fisherman trader, and a Recycle Block for plastic scrap.",
+ "authors": [
+  "Lemonty24"
+ ],
+ "license": "MIT",
+ "icon": "assets/fishing_life/icon.png",
+ "environment": "*",
+ "entrypoints": {
+  "main": [
+   "com.lemonty.fishinglife.FishingLife"
+  ],
+  "client": [
+   "com.lemonty.fishinglife.client.FishingLifeClient"
+  ]
+ },
+ "depends": {
+  "fabricloader": ">=0.20.1",
+  "minecraft": "~26.2",
+  "java": ">=25",
+  "fabric-api": "*"
+ },
+ "mixins": [
+  "fishing_life.mixins.json"
+ ]
+}

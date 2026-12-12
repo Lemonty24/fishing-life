@@ -1,0 +1,34 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "conditions": {
+    "recipe": "fishing_life:recycle_block"
+   },
+   "trigger": "minecraft:recipe_unlocked"
+  },
+  "has_plastic": {
+   "conditions": {
+    "items": [
+     {
+      "items": "fishing_life:plastic_scrap"
+     }
+    ]
+   },
+   "trigger": "minecraft:inventory_changed"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe"
+  ],
+  [
+   "has_plastic"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "fishing_life:recycle_block"
+  ]
+ }
+}

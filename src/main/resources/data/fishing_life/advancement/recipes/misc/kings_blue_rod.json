@@ -1,0 +1,34 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "conditions": {
+    "recipe": "fishing_life:kings_blue_rod"
+   },
+   "trigger": "minecraft:recipe_unlocked"
+  },
+  "has_diamond": {
+   "conditions": {
+    "items": [
+     {
+      "items": "minecraft:diamond"
+     }
+    ]
+   },
+   "trigger": "minecraft:inventory_changed"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe"
+  ],
+  [
+   "has_diamond"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "fishing_life:kings_blue_rod"
+  ]
+ }
+}

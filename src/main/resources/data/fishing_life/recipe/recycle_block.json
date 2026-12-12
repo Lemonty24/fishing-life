@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "PPP",
+  "PIP",
+  "PPP"
+ ],
+ "key": {
+  "P": "fishing_life:plastic_scrap",
+  "I": "minecraft:iron_ingot"
+ },
+ "result": {
+  "id": "fishing_life:recycle_block",
+  "count": 1
+ }
+}

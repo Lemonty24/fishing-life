@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "  A",
+  "#G#",
+  "S##"
+ ],
+ "key": {
+  "A": "minecraft:amethyst_shard",
+  "#": "minecraft:purple_dye",
+  "G": "minecraft:gold_ingot",
+  "S": "minecraft:stick"
+ },
+ "result": {
+  "id": "fishing_life:regular_rod",
+  "count": 1
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "conditions": {
+    "recipe": "fishing_life:cooked_eel"
+   },
+   "trigger": "minecraft:recipe_unlocked"
+  },
+  "has_fish": {
+   "conditions": {
+    "items": [
+     {
+      "items": "fishing_life:raw_eel"
+     }
+    ]
+   },
+   "trigger": "minecraft:inventory_changed"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe"
+  ],
+  [
+   "has_fish"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "fishing_life:cooked_eel"
+  ]
+ }
+}

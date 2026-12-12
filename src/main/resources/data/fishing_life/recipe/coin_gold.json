@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:gold_ingot",
+		"fishing_life:coin_silver"
+	],
+	"result": {
+		"id": "fishing_life:coin_gold",
+		"count": 1
+	}
+}

@@ -1,0 +1,12 @@
+{
+ "required": true,
+ "package": "com.lemonty.fishinglife.mixin",
+ "compatibilityLevel": "JAVA_25",
+ "mixins": [
+  "FishingHookAccessor",
+  "FishingHookMinigameMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 1
+ }
+}

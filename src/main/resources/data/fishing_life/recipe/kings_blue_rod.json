@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "  D",
+  "#G#",
+  "S##"
+ ],
+ "key": {
+  "D": "minecraft:diamond",
+  "G": "minecraft:gold_ingot",
+  "#": "minecraft:lapis_lazuli",
+  "S": "minecraft:stick"
+ },
+ "result": {
+  "id": "fishing_life:kings_blue_rod",
+  "count": 1
+ }
+}

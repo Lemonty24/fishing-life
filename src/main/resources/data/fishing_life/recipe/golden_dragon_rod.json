@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "  A",
+  "#G#",
+  "S##"
+ ],
+ "key": {
+  "A": "minecraft:emerald",
+  "#": "minecraft:crimson_fungus",
+  "G": "minecraft:gold_ingot",
+  "S": "minecraft:stick"
+ },
+ "result": {
+  "id": "fishing_life:golden_dragon_rod",
+  "count": 1
+ }
+}

@@ -1,0 +1,43 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_coin_silver": {
+			"conditions": {
+				"items": [
+					{
+						"items": "fishing_life:coin_silver"
+					}
+				]
+			},
+			"trigger": "minecraft:inventory_changed"
+		},
+		"has_the_recipe": {
+			"conditions": {
+				"recipe": "fishing_life:coin_gold"
+			},
+			"trigger": "minecraft:recipe_unlocked"
+		},
+		"has_gold_ingot": {
+			"conditions": {
+				"items": [
+					{
+						"items": "minecraft:gold_ingot"
+					}
+				]
+			},
+			"trigger": "minecraft:inventory_changed"
+		}
+	},
+	"requirements": [
+		[
+			"has_coin_silver",
+			"has_the_recipe",
+			"has_gold_ingot"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"fishing_life:coin_gold"
+		]
+	}
+}
